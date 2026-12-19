@@ -61,7 +61,7 @@ See [`examples/module_usage.client.lua`](examples/module_usage.client.lua) for t
 
 ## Icons
 
-Icons work out of the box: the icon sheet ([`assets/icons.png`](assets/icons.png)) is already uploaded to Roblox and set as the default (`rbxassetid://105037130021660`). Pass a Lucide name such as `"crosshair"`, `"eye"` or `"settings"` wherever an icon is accepted.
+Icons work out of the box: the icon sheet ([`assets/icons.png`](assets/icons.png)) is already uploaded to Roblox and set as the default (`rbxassetid://137121423191169`). Pass a Lucide name such as `"crosshair"`, `"eye"` or `"settings"` wherever an icon is accepted.
 
 To use your own upload instead, set `RebornUI.IconSheet = "rbxassetid://YOUR_ID"` before `CreateWindow`. Details are in the [documentation](docs/DOCUMENTATION.md#icons).
 

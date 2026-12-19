@@ -63,7 +63,7 @@ local RebornUI = require(game:GetService("ReplicatedStorage"):WaitForChild("Rebo
 
 Tab, sub-tab and groupbox icons come from one image: [`assets/icons.png`](../assets/icons.png), a 1024×1024 sheet of 252 [Lucide](https://lucide.dev) icons (ISC licence, see [`assets/LICENSE-lucide.txt`](../assets/LICENSE-lucide.txt)).
 
-The sheet is already uploaded and set as the default, `RebornUI.IconSheet = "rbxassetid://105037130021660"`, so icons work without any setup.
+The sheet is already uploaded and set as the default, `RebornUI.IconSheet = "rbxassetid://137121423191169"`, so icons work without any setup.
 
 To use your own copy (for example an edited sheet), upload it and point the library at it:
 
@@ -72,7 +72,7 @@ To use your own copy (for example an edited sheet), upload it and point the libr
 3. Before you create the window:
 
 ```lua
-RebornUI.IconSheet = "rbxassetid://1234567890" -- your image id (default: 105037130021660)
+RebornUI.IconSheet = "rbxassetid://1234567890" -- your image id (default: 137121423191169)
 ```
 
 Then pass Lucide names wherever an icon is accepted:
@@ -129,7 +129,7 @@ RebornUI
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
 | `RebornUI.Flags` | `[idx] = current value` of every indexed element (plain values). |
 | `RebornUI.Theme` | The current theme colours. Change them with `SetTheme`. |
-| `RebornUI.IconSheet` | Image id of the icon sheet, `"rbxassetid://105037130021660"` by default (see [Icons](#icons)). |
+| `RebornUI.IconSheet` | Image id of the icon sheet, `"rbxassetid://137121423191169"` by default (see [Icons](#icons)). |
 | `RebornUI.ForceCheckbox` | `true` = `AddToggle` draws checkboxes instead of switches. |
 | `RebornUI.ToggleKeybind` | Set to a key picker (`Options.MenuKeybind`) to make it the menu key for every window. |
 | `RebornUI.KeybindFrame` | The keybind list frame. Set `.Visible` to show or hide it. |
