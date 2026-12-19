@@ -309,12 +309,15 @@ local function FromHex(hex)
 	return Color3.fromRGB(r, g, b)
 end
 
-local function NormalizeImage(icon)
+local function NormalizeImage(icon: any): any
 	if type(icon) == "number" then
-		return "rbxassetid://" .. icon
+		return "rbxassetid://" .. tostring(icon)
 	end
-	if type(icon) == "string" and string.match(icon, "^%d+$") then
-		return "rbxassetid://" .. icon
+	if type(icon) == "string" then
+		local text: string = tostring(icon)
+		if string.match(text, "^%d+$") then
+			return "rbxassetid://" .. text
+		end
 	end
 	return icon
 end
@@ -434,30 +437,28 @@ for index, name in ipairs(ICON_NAMES) do
 end
 
 -- Returns image, rectOffset, rectSize  (or nil when the icon can't be shown)
-local function ResolveIcon(icon)
-	if icon == nil or icon == "" or icon == false then
-		return nil
-	end
+local function ResolveIcon(icon: any): (any, any, any)
 	if type(icon) == "number" then
-		return "rbxassetid://" .. icon
+		return "rbxassetid://" .. tostring(icon), nil, nil
 	end
-	if type(icon) ~= "string" then
-		return nil
+	if type(icon) ~= "string" or icon == "" then
+		return nil, nil, nil
 	end
-	if string.match(icon, "^%d+$") then
-		return "rbxassetid://" .. icon
+	local text: string = tostring(icon)
+	if string.match(text, "^%d+$") then
+		return "rbxassetid://" .. text, nil, nil
 	end
-	if string.find(icon, "://", 1, true) then
-		return icon
+	if string.find(text, "://", 1, true) then
+		return text, nil, nil
 	end
-	local index = ICON_INDEX[string.lower(icon)]
+	local index = ICON_INDEX[string.lower(text)]
 	local sheet = Lib.IconSheet
 	if index and sheet and sheet ~= "" then
 		return NormalizeImage(sheet),
 			Vector2.new((index % 16) * 64, math.floor(index / 16) * 64),
 			Vector2.new(64, 64)
 	end
-	return nil
+	return nil, nil, nil
 end
 
 -- Creates an icon (or a ring when the icon isn't available). Returns holder, setColor(color, time)
