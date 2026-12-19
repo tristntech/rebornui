@@ -9,6 +9,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RebornUI = require(ReplicatedStorage:WaitForChild("RebornUI"))
 
+-- Optional: the image id of assets/icons.png after you upload it to Roblox
+-- RebornUI.IconSheet = "rbxassetid://YOUR_IMAGE_ID"
+
 local Window = RebornUI:CreateWindow({
 	Title = "reborn",
 	TitleAccent = "cheats",
@@ -17,7 +20,7 @@ local Window = RebornUI:CreateWindow({
 })
 
 -- A tab without sub-tabs: sections go straight onto the tab
-local Main = Window:AddTab({ Name = "Main" })
+local Main = Window:AddTab({ Name = "Main", Icon = "user" })
 
 local General = Main:AddSection({ Name = "General", Side = "Left" })
 
@@ -67,13 +70,14 @@ Actions:AddInput({
 	Name = "Nickname",
 	Placeholder = "Type and press Enter",
 	Flag = "Main_Nickname",
+	Finished = true, -- only fire the callback when Enter is pressed
 	Callback = function(text)
 		print("Nickname ->", text)
 	end,
 })
 
 -- A tab with sub-tabs
-local Visuals = Window:AddTab({ Name = "Visuals" })
+local Visuals = Window:AddTab({ Name = "Visuals", Icon = "eye" })
 local Players = Visuals:AddSubTab({ Name = "Players" })
 local World = Visuals:AddSubTab({ Name = "World" })
 

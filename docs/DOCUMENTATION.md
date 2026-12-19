@@ -1,62 +1,96 @@
-# RebornUI Documentation
+# RebornUI Documentation (v2)
 
 RebornUI (styled **reborn**<b>cheats</b>) is a UI library for Roblox, written in Luau. This page covers every public function, option and property.
 
+RebornUI has two ways of writing a menu, and you can mix them freely:
+
+- **RebornUI style**: options tables with `Name` and `Flag`, e.g. `Section:AddToggle({ Name = "Enabled", Flag = "Enabled" })`.
+- **Obsidian / Linoria style**: an index first, then options, e.g. `Groupbox:AddToggle("Enabled", { Text = "Enabled" })`, read back with `Toggles.Enabled.Value`. Most Obsidian scripts run with only the `Library` line changed.
+
+Contents:
+
 - [Installation](#installation)
+- [Icons](#icons)
 - [Structure at a glance](#structure-at-a-glance)
 - [Library](#library)
 - [Window](#window)
-- [Tabs and Sub-tabs](#tabs-and-sub-tabs)
-- [Sections](#sections)
+- [Tabs and sub-tabs](#tabs-and-sub-tabs)
+- [Groupboxes (sections)](#groupboxes-sections)
+- [Tabboxes](#tabboxes)
 - [Elements](#elements)
+  - [Indexes, Toggles and Options](#indexes-toggles-and-options)
   - [Common element API](#common-element-api)
-  - [Toggle](#toggle)
+  - [Toggle and Checkbox](#toggle-and-checkbox)
+  - [KeyPicker / Keybind](#keypicker--keybind)
+  - [ColorPicker](#colorpicker)
   - [Slider](#slider)
   - [Dropdown](#dropdown)
   - [Button](#button)
-  - [Keybind](#keybind)
-  - [ColorPicker](#colorpicker)
   - [Input / Textbox](#input--textbox)
   - [Label](#label)
   - [Paragraph](#paragraph)
   - [Divider](#divider)
   - [Viewport (3D preview)](#viewport-3d-preview)
+  - [KeyBox](#keybox)
 - [Notifications](#notifications)
-- [Flags and configs](#flags-and-configs)
+- [Keybind list](#keybind-list)
+- [Configs](#configs)
 - [Theming](#theming)
+- [Coming from Obsidian](#coming-from-obsidian)
 - [Behaviour notes](#behaviour-notes)
-- [Full example](#full-example)
 
 ---
 
 ## Installation
 
-RebornUI runs on the **client**. It must run from a `LocalScript`, and its GUI goes into `PlayerGui`.
+RebornUI runs on the **client**. Run it from a `LocalScript`; its GUI goes into `PlayerGui`.
 
 ### Single LocalScript
 
-Use [`example.lua`](../example.lua). It has the library built in (`local RebornUI = (function() ... end)()`), followed by a demo menu. Put it in a LocalScript in **StarterPlayer → StarterPlayerScripts** and replace the demo part with your own code.
-
-To build your own single-file script, wrap the library the same way:
-
-```lua
-local RebornUI = (function()
-	-- paste the contents of src/RebornUI.lua here
-end)()
-
-local Window = RebornUI:CreateWindow({ Title = "reborn", TitleAccent = "cheats" })
--- ...
-```
+Use [`example.lua`](../example.lua). It has the library built in (`local RebornUI = (function() ... end)()`), followed by the demo menu. Put it in a LocalScript in **StarterPlayer → StarterPlayerScripts** and replace the demo part with your own code.
 
 ### ModuleScript
 
-Put `src/RebornUI.lua` into a ModuleScript (for example `ReplicatedStorage.RebornUI`), then:
+Put [`src/RebornUI.lua`](../src/RebornUI.lua) in a ModuleScript (for example `ReplicatedStorage.RebornUI`) and require it from a LocalScript:
 
 ```lua
 local RebornUI = require(game:GetService("ReplicatedStorage"):WaitForChild("RebornUI"))
 ```
 
-> Use **StarterPlayerScripts**, not StarterCharacterScripts. The GUI sets `ResetOnSpawn = false`, so it stays open when the character respawns, and the script should only run once.
+---
+
+## Icons
+
+Tab, sub-tab and groupbox icons come from one image: [`assets/icons.png`](../assets/icons.png), a 1024×1024 sheet of 252 [Lucide](https://lucide.dev) icons (ISC licence, see [`assets/LICENSE-lucide.txt`](../assets/LICENSE-lucide.txt)).
+
+Roblox can only show images that are uploaded to Roblox, so upload the sheet once:
+
+1. In Studio open **View → Asset Manager**, click **Bulk Import** and pick `assets/icons.png` (or upload it on the Creator Dashboard under *Development Items → Decals*).
+2. Right-click the uploaded image → **Copy ID to Clipboard**. If you uploaded a *decal*, use the **image** id, not the decal id (the image id is usually the decal id minus a small number; inserting the decal in Studio and looking at its `Texture` property shows it).
+3. Before you create the window:
+
+```lua
+RebornUI.IconSheet = "rbxassetid://1234567890" -- your image id
+```
+
+Then pass Lucide names wherever an icon is accepted:
+
+```lua
+Window:AddTab("Combat", "crosshair")
+Tab:AddSubTab("ESP", "scan")
+Tab:AddLeftGroupbox("Movement", "footprints")
+```
+
+Every name is in `RebornUI.IconNames`. Some useful ones: `user`, `users`, `crosshair`, `target`, `swords`, `shield`, `eye`, `scan`, `sun`, `moon`, `settings`, `wrench`, `palette`, `cloud`, `save`, `folder`, `message-circle`, `bell`, `boxes`, `layers`, `bot`, `zap`, `flame`, `sparkles`, `camera`, `keyboard`, `key-round`, `lock`, `info`, `activity`, `gauge`, `footprints`, `person-standing`, `rocket`, `globe`, `code`, `power`.
+
+Without an `IconSheet` (or with a name that isn't in the sheet) a small ring is drawn instead, so nothing breaks.
+
+An icon can also be:
+
+- a number or numeric string: `"95816097006870"`, used as `rbxassetid://...`
+- a full content URL: `"rbxassetid://..."` or `"rbxthumb://..."`
+
+`RebornUI:GetIcon(name)` returns `image, rectOffset, rectSize` if you want to use a sheet icon in your own GUI.
 
 ---
 
@@ -64,45 +98,52 @@ local RebornUI = require(game:GetService("ReplicatedStorage"):WaitForChild("Rebo
 
 ```
 RebornUI
-└── Window                      RebornUI:CreateWindow{...}
-    └── Tab  (sidebar)          Window:AddTab{...}
-        ├── SubTab (top bar)    Tab:AddSubTab{...}          (optional)
-        │   └── Section         SubTab:AddSection{...}
-        │       └── Elements    Section:AddToggle{...} ...
-        └── Section             Tab:AddSection{...}         (tab without sub-tabs)
+└── Window                         RebornUI:CreateWindow({...})
+    └── Tab (sidebar)              Window:AddTab("Name", "icon")
+        ├── SubTab (optional)      Tab:AddSubTab("Name", "icon")
+        │   ├── Groupbox           SubTab:AddLeftGroupbox("Name", "icon")
+        │   └── Tabbox             SubTab:AddRightTabbox()
+        │       └── Tab            Tabbox:AddTab("Name")
+        └── Elements               Groupbox:AddToggle("Idx", {...}) ...
 ```
 
-Every constructor takes either an **options table** or, as a shortcut, a **string**, which is used as the `Name` (or `Text` for labels):
-
-```lua
-local Main = Window:AddTab("Main")          -- same as Window:AddTab({ Name = "Main" })
-local General = Main:AddSection("General")
-General:AddLabel("Hello world")
-```
+- A tab doesn't need sub-tabs. `Tab:AddLeftGroupbox(...)` (and every other groupbox/tabbox method) works on the tab directly.
+- Groupboxes go into two columns: `Left` and `Right`. Without a side they alternate.
+- You can even add elements straight to a tab (`Tab:AddToggle(...)`); they go into one automatic groupbox named after the tab.
 
 ---
 
 ## Library
 
-| Member | Description |
+| Field / method | Description |
 | --- | --- |
-| `RebornUI:CreateWindow(options)` | Creates and opens a window. Returns a **Window**. |
-| `RebornUI:Notify(options)` | Shows a notification on the most recently created window. |
-| `RebornUI:SetTheme(changes)` | Changes theme colours and tweens every element to them. See [Theming](#theming). |
-| `RebornUI:SetAccent(color)` | Shortcut for `SetTheme({ Accent = color })`. |
-| `RebornUI:GetFlag(flag)` | Returns the current value of a flag. |
-| `RebornUI:SetFlag(flag, value)` | Sets an element's value by flag. Fires its callback. |
-| `RebornUI:GetConfig()` | Returns a table holding every flagged value. |
-| `RebornUI:ExportConfig()` | Returns `GetConfig()` as a JSON string. |
-| `RebornUI:LoadConfig(jsonOrTable)` | Applies a config. Returns `true`, or `false, errorMessage`. |
-| `RebornUI:Destroy()` | Destroys every window. |
-| `RebornUI.Flags` | `{ [flag] = value }`, kept up to date at all times. |
-| `RebornUI.Options` | `{ [flag] = elementObject }`. |
-| `RebornUI.Theme` | The current theme colours. |
-| `RebornUI.Windows` | Windows that are still open. |
-| `RebornUI.Version` | Library version string. |
-| `RebornUI.FontFamily` | Font family asset (default: Builder Sans). Change it **before** creating a window. |
-| `RebornUI.ShadowImage` | 9-slice image used for the window drop shadow. Set it to `""` to turn the shadow off. |
+| `RebornUI.Version` | Library version (`"2.0.0"`). |
+| `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
+| `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
+| `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
+| `RebornUI.Flags` | `[idx] = current value` of every indexed element (plain values). |
+| `RebornUI.Theme` | The current theme colours. Change them with `SetTheme`. |
+| `RebornUI.IconSheet` | Image id of the uploaded icon sheet (see [Icons](#icons)). |
+| `RebornUI.ForceCheckbox` | `true` = `AddToggle` draws checkboxes instead of switches. |
+| `RebornUI.ToggleKeybind` | Set to a key picker (`Options.MenuKeybind`) to make it the menu key for every window. |
+| `RebornUI.KeybindFrame` | The keybind list frame. Set `.Visible` to show or hide it. |
+| `RebornUI.KeybindMenu:SetVisibilityControl(bool)` | `true` = the keybind list hides and shows together with the window. |
+| `RebornUI.NotifySide` | `"Right"` (default) or `"Left"`. |
+| `RebornUI.CornerRadius` | Default window corner radius (12). |
+| `RebornUI.FontFamily` | Font family used for new instances (Builder Sans). |
+| `RebornUI.Unloaded` | `true` after `Unload()`. |
+| `RebornUI:CreateWindow(options)` | Creates a window. See [Window](#window). |
+| `RebornUI:Notify(options)` / `RebornUI:Notify(text, seconds)` | Shows a notification on the newest window. |
+| `RebornUI:SetNotifySide("Left" \| "Right")` | Moves notifications. |
+| `RebornUI:SetDPIScale(percent)` | Scales every window, `100` = normal. |
+| `RebornUI:SetTheme(table)` | Changes theme colours with a tween. |
+| `RebornUI:SetAccent(Color3)` | Shortcut for `SetTheme({ Accent = color })`. |
+| `RebornUI:GetFlag(idx)` / `RebornUI:SetFlag(idx, value)` | Read or set an element by index. |
+| `RebornUI:GetConfig()` / `ExportConfig()` / `LoadConfig(data)` | See [Configs](#configs). |
+| `RebornUI:AddDraggableLabel(text)` | A small draggable label (watermark). Returns `{ SetText, SetVisible }`. |
+| `RebornUI:OnUnload(fn)` | Runs `fn` when the library unloads. |
+| `RebornUI:Unload()` / `RebornUI:Destroy()` | Destroys every window, disconnects everything and runs the unload callbacks. |
+| `RebornUI:GetIcon(name)` | See [Icons](#icons). |
 
 ---
 
@@ -110,503 +151,463 @@ General:AddLabel("Hello world")
 
 ```lua
 local Window = RebornUI:CreateWindow({
-	Title = "reborn",                 -- white part of the title
-	TitleAccent = "cheats",           -- accent-coloured part of the title
-	Subtitle = "Guild Wars",          -- small text under the title
-	LogoText = "RC",                  -- logo tile text (first letter white, rest accent)
-	LogoImage = nil,                  -- or an image id to use instead of LogoText
-	UserTitle = "Lifetime",           -- user card, first line (default: DisplayName)
-	UserSubtitle = "Premium: Yes",    -- user card, second line (default: @Username)
-	Size = Vector2.new(720, 500),     -- or UDim2.fromOffset(720, 500)
-	MinSize = Vector2.new(560, 380),  -- smallest size the resize grip allows
-	Scale = nil,                      -- force a UI scale (default: fit to screen, max 1)
+	Title = "reborn",          -- white part of the title
+	TitleAccent = "cheats",    -- accent-coloured part
+	Footer = "Guild Wars",     -- small text under the title (alias: Subtitle)
+	Icon = "crosshair",        -- logo icon (alias: LogoImage); otherwise LogoText is shown
+	LogoText = "RC",           -- 2 letters, 2nd one in the accent colour
+	UserTitle = "Lifetime",    -- user card (defaults: display name / @username)
+	UserSubtitle = "Premium: Yes",
+	ToggleKey = Enum.KeyCode.RightShift, -- or "RightShift"
+	NotifySide = "Right",
+	Size = Vector2.new(720, 500),        -- or UDim2.fromOffset(...)
+	MinSize = Vector2.new(560, 380),
+	Position = UDim2.fromScale(0.5, 0.5),
 	SidebarWidth = 190,
-	ToggleKey = Enum.KeyCode.RightShift,
-	FolderCallback = function() end,  -- runs when the folder button (top right) is clicked
-	FolderButton = true,              -- false hides the folder button
-	Search = true,                    -- false hides the search box
-	SearchPlaceholder = "Search... (Ctrl+F)",
-	Resizable = true,                 -- false hides the resize grip
-	MobileButton = nil,               -- nil = automatic (touch devices), true/false to force
-	DisplayOrder = 50,                -- ScreenGui.DisplayOrder
-	GuiName = "RebornUI",             -- ScreenGui name
-	Parent = nil,                     -- defaults to LocalPlayer.PlayerGui
+	CornerRadius = 12,
+	AutoShow = true,           -- open straight away
+	Search = true,             -- search box in the top bar
+	FolderButton = true,       -- folder button next to the search box
+	FolderCallback = function() end,
+	Resizable = true,
+	MobileButton = nil,        -- nil = only on touch devices
+	Scale = nil,               -- nil = fit the screen
+	DisplayOrder = 50,
+	GuiName = "RebornUI",
 })
 ```
 
-All options are optional.
-
-### Window methods
+If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>. Passing only `Title = "My Hub"` shows exactly that, the way Obsidian does.
 
 | Method | Description |
 | --- | --- |
-| `Window:AddTab(options)` | Adds a sidebar tab. Returns a **Tab**. |
-| `Window:SelectTab(tab)` | Switches to a tab, with the animation. |
-| `Window:Notify(options)` | Shows a notification. See [Notifications](#notifications). |
-| `Window:Toggle()` | Shows or hides the window, with the animation. |
-| `Window:SetVisible(bool)` | Shows or hides the window. |
-| `Window:IsVisible()` | Returns `true` while the window is shown. |
-| `Window:SetToggleKey(key)` | Changes the toggle key (`Enum.KeyCode`, a key name such as `"Insert"`, or `nil` to disable it). |
-| `Window:SetTitle(title, accent)` | Changes the two parts of the title. |
-| `Window:SetSubtitle(text)` | Changes the subtitle. |
+| `Window:AddTab(name, icon)` / `AddTab({ Name, Icon })` | Adds a sidebar tab. |
+| `Window:AddKeyTab(name, icon)` | A tab with one centred column (for key systems). |
+| `Window:SelectTab(tab)` | Opens a tab (same as `tab:Select()`). |
+| `Window:Toggle()`, `SetVisible(bool)`, `IsVisible()` | Show or hide with the open/close animation. |
+| `Window:SetToggleKey(key)` | Changes the menu key. |
+| `Window:SetTitle(title, accent)` | Changes the title. |
+| `Window:SetFooter(text)` / `SetSubtitle(text)` | Changes the text under the title. |
 | `Window:SetUser(title, subtitle)` | Changes the user card text. |
-| `Window:SetScale(number)` | Changes the UI scale (`1` = 100%). |
-| `Window:Destroy()` | Closes the window with an animation and removes everything it created. |
+| `Window:SetFolderCallback(fn)` | What the folder button does. |
+| `Window:SetScale(number)` | Sets the UI scale. |
+| `Window:SetCornerRadius(px)` | Changes the corner radius. |
+| `Window:SetAlwaysOnTop(bool)` | Puts the GUI above other GUIs. |
+| `Window:Notify(options)` | Same as `RebornUI:Notify` for this window. |
+| `Window:Destroy()` / `Window:Unload()` | Removes this window only. |
 
-### Built-in window behaviour
-
-- **Drag** the window by the top bar or the logo area.
-- **Resize** it with the dotted grip in the bottom-right corner.
-- **Search**: type in the search box, or press **Ctrl+F**. It filters the sections and elements of the current tab by name. A section stays visible when its own name matches.
-- **Toggle key**: the window ignores the toggle key while a text box has focus or while a keybind is waiting for a key.
+Controls: drag the top bar or the logo area to move, drag the grip in the bottom-right corner to resize, **Ctrl+F** focuses the search box. Search filters the groupboxes and elements of the open tab.
 
 ---
 
-## Tabs and Sub-tabs
+## Tabs and sub-tabs
 
 ```lua
-local Combat = Window:AddTab({
-	Name = "Combat",
-	Icon = nil,      -- optional image id (number or "rbxassetid://..."); a ring is drawn when nil
-})
+local Combat = Window:AddTab("Combat", "crosshair")
+local Aim = Combat:AddSubTab("Aim", "target")   -- optional
+local Misc = Combat:AddSubTab("Misc", "wrench")
 ```
 
 | Method | Description |
 | --- | --- |
-| `Tab:AddSubTab(options)` | Adds a sub-tab to the top bar. Returns a **SubTab**. Options: `Name`, `Icon`. |
-| `Tab:AddSection(options)` | Adds a section straight to the tab (for tabs without sub-tabs). |
-| `Tab:Select()` | Switches to this tab. |
-| `SubTab:AddSection(options)` | Adds a section to the sub-tab. |
-| `SubTab:Select()` | Switches to this sub-tab. |
-
-A tab either **has sub-tabs** or **has sections directly**. Don't mix the two on one tab. If you call `Tab:AddSection` on a tab that has sub-tabs, the section goes into the first sub-tab.
-
-The sub-tab bar only appears once you add a sub-tab.
+| `Tab:AddSubTab(name, icon)` | Adds a sub-tab (the bar under the title appears once there is one). |
+| `Tab:Select()` / `SubTab:Select()` | Opens it. |
+| `Tab:UpdateWarningBox({ Visible, Title, Text, IsNormal })` | Box above the groupboxes. `IsNormal = true` uses the accent colour instead of yellow. Also on sub-tabs. |
+| `Tab:AddLeftGroupbox`, `AddRightGroupbox`, `AddGroupbox`, `AddSection` | See below. Work on tabs and sub-tabs. |
+| `Tab:AddLeftTabbox`, `AddRightTabbox`, `AddTabbox` | See [Tabboxes](#tabboxes). |
 
 ---
 
-## Sections
+## Groupboxes (sections)
 
 ```lua
-local Silent = CombatMain:AddSection({
-	Name = "Silent Aim",
-	Side = "Left",   -- "Left" | "Right" | nil (nil alternates Left, Right, Left...)
-	Icon = nil,      -- optional image id; draws an accent ring when nil
-})
+local Box = Tab:AddLeftGroupbox("Movement", "footprints")
+local Box2 = Tab:AddRightGroupbox({ Name = "Camera", IconName = "camera", Description = "Optional second line" })
+local Box3 = Tab:AddSection({ Name = "Auto side" })        -- alternates left/right
+local Box4 = Tab:AddGroupbox({ Name = "Pinned", Side = "Right" })
 ```
+
+`AddSection` and `AddGroupbox` are the same thing. Options: `Name` (or `Title`), `Side` (`"Left"`/`"Right"`), `Icon` (or `IconName`), `Description`.
 
 | Method | Description |
 | --- | --- |
-| `Section:SetName(text)` | Renames the section. |
-| `Section:SetVisible(bool)` | Shows or hides the whole section. |
-| `Section:Add...` | Adds elements, listed below. |
+| `Groupbox:SetName(text)` | Changes the header. |
+| `Groupbox:SetDescription(text)` | Changes the description (only if it was created with one). |
+| `Groupbox:SetVisible(bool)` | Hides or shows the whole groupbox. |
+| `Groupbox:Add...` | Every element below. |
+
+---
+
+## Tabboxes
+
+A groupbox with its own small tabs on top.
+
+```lua
+local TabBox = Tab:AddRightTabbox()      -- or AddLeftTabbox(), AddTabbox({ Side = "Left" })
+local First = TabBox:AddTab("Tab 1")
+First:AddToggle("Tab1Toggle", { Text = "Tab1 Toggle" })
+local Second = TabBox:AddTab("Tab 2")
+Second:AddSlider("Tab2Slider", { Text = "Slider", Min = 0, Max = 10, Default = 3 })
+```
+
+Each tabbox tab works like a groupbox. `TabBox:SetVisible(bool)` hides the whole thing; `First:Select()` switches tabs.
 
 ---
 
 ## Elements
 
-### Common element API
+### Indexes, Toggles and Options
 
-Every element constructor returns an object that has these:
+Every `Add...` function takes either an options table, or an **index** followed by an options table:
+
+```lua
+Box:AddToggle({ Name = "Fly", Flag = "Fly" })   -- RebornUI style
+Box:AddToggle("Fly", { Text = "Fly" })          -- Obsidian style (same result)
+```
+
+`Name`/`Text`/`Title` all mean the label, and `Flag`/an index both mean the id. An element with an id is stored:
+
+- toggles and checkboxes in `RebornUI.Toggles[id]`
+- everything else in `RebornUI.Options[id]`
+- its current plain value in `RebornUI.Flags[id]`
+
+```lua
+local Toggles, Options = RebornUI.Toggles, RebornUI.Options
+print(Toggles.Fly.Value, Options.Speed.Value)
+Toggles.Fly:OnChanged(function(value) print("fly", value) end)
+```
+
+Every element is also returned by its `Add...` call, so you can keep it in a local instead.
+
+### Common element API
 
 | Member | Description |
 | --- | --- |
-| `element.Type` | `"Toggle"`, `"Slider"`, `"Dropdown"`, `"Button"`, `"Keybind"`, `"ColorPicker"`, `"Input"`, `"Label"`, `"Paragraph"`, `"Divider"` or `"Viewport"`. |
-| `element.Name` | Display name. |
-| `element.Value` | Current value (for elements that hold one). |
-| `element.Flag` | Flag name, or `nil`. |
-| `element:SetVisible(bool)` | Shows or hides the element. |
-| `element:Destroy()` | Removes the element and its flag. |
+| `.Value` | Current value. |
+| `.Text` | Label text. |
+| `.Type` | `"Toggle"`, `"Slider"`, `"Dropdown"`, `"Input"`, `"ColorPicker"`, `"KeyPicker"`, `"Button"`, `"Label"`, ... |
+| `:SetValue(value)` (alias `:Set`) | Sets the value and fires the callbacks. Many elements accept `SetValue(value, true)` to skip callbacks. |
+| `:Get()` | Returns `.Value`. |
+| `:OnChanged(fn)` | Adds another change listener. Returns the element. |
+| `:SetText(text)` | Changes the label. |
+| `:SetVisible(bool)` | Hides or shows the element. |
+| `:SetDisabled(bool)` | Greys it out and blocks input. |
+| `:Destroy()` | Removes it (and its id). |
 
-Every element also accepts a **`Tooltip`** option (a string). It is shown when the pointer rests on the element.
+Common options: `Callback` (also `Func`), `Default`, `Tooltip`, `DisabledTooltip` (shown while disabled), `Disabled`, `Visible`, `Risky` (label drawn in red).
 
----
+Callbacks run in their own thread, and errors are printed with `warn` instead of breaking the UI.
 
-### Toggle
+### Toggle and Checkbox
 
 ```lua
-local toggle = Section:AddToggle({
-	Name = "Enabled",
+local Fly = Box:AddToggle("Fly", {
+	Text = "Fly",
 	Default = false,
-	Flag = "Feature_Enabled",
-	Tooltip = "Turns the feature on",
-	Callback = function(value)  -- boolean
-		print(value)
-	end,
+	Tooltip = "Lets you fly",
+	Risky = false,
+	Callback = function(value) end,
+})
+
+Box:AddCheckbox("AutoSave", { Text = "Auto save", Default = true })
+```
+
+- `AddToggle` draws a switch, `AddCheckbox` a checkbox. `RebornUI.ForceCheckbox = true` (or `Checkbox = true` in the options) makes `AddToggle` draw a checkbox too.
+- `:SetValue(bool)`, `:Toggle()`.
+- Add-ons sit on the right of the row and **return the toggle**, so they chain:
+
+```lua
+Box:AddToggle("ESP", { Text = "ESP" })
+	:AddColorPicker("ESPColor", { Default = Color3.new(1, 0, 0) })
+	:AddKeyPicker("ESPKey", { Default = "Z", SyncToggleState = true, Mode = "Toggle", Text = "ESP" })
+```
+
+- `toggle:AddKeyPicker(idx, options)`: a key picker. With `SyncToggleState = true` the key flips the toggle (`Toggle` mode) or holds it on (`Hold` mode).
+- `toggle:AddKeybind(idx, options)`: the same, but `SyncToggleState` defaults to `true`.
+- `toggle:AddColorPicker(idx, options)`: a colour swatch; the picker opens under the row.
+
+### KeyPicker / Keybind
+
+On its own row:
+
+```lua
+local Zoom = Box:AddKeybind("ZoomKey", {      -- alias: AddKeyPicker
+	Text = "Hold to zoom",
+	Default = "C",          -- "C", "MB2", Enum.KeyCode.C, Enum.UserInputType.MouseButton2 or "None"
+	Mode = "Hold",          -- "Toggle" | "Hold" | "Always" | "Press"
+	NoUI = false,           -- true = hide from the keybind list
+	Callback = function(state) end,          -- Toggle: new state, Hold: true/false, Press: true
+	ChangedCallback = function(newKey) end,  -- when the user rebinds it
 })
 ```
 
-The label is dim while the toggle is off and bright while it is on, as in the reference design.
+Or on a label or a toggle: `Box:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true })`.
 
-| Method | Description |
-| --- | --- |
-| `toggle:Set(bool, silent?)` | Sets the value. If `silent` is true, the callback does not fire. |
-| `toggle:Get()` | Returns the value. |
-| `toggle:Toggle()` | Flips the value. |
-| `toggle:AddKeybind(options)` | Adds a keybind button to the right of the switch. Returns a [Keybind](#keybind). |
-| `toggle:AddColorPicker(options)` | Adds a colour swatch to the right of the switch. Returns a [ColorPicker](#colorpicker). You can add several. |
+- Click the key button, then press a key (or right/middle mouse) to bind it. **Backspace**/**Delete** clears it, **Escape** cancels.
+- **Right-click** the key button to choose the mode.
+- `.Value` is the key as a string (`"C"`, `"MB2"`, `"None"`), `.Mode` the mode.
+- `:GetState()`: `true` while active (toggled on, held, or `Always`).
+- `:SetValue("Q")`, `:SetValue({ "MB2", "Hold" })`, `:SetMode("Toggle")`.
+- `:OnClick(fn)`: runs on each press in `Toggle` and `Press` mode.
+- Keys are ignored while a TextBox is focused.
 
-**Inline keybinds** toggle the toggle when the key is pressed. With `Mode = "Hold"`, the toggle stays on only while the key is held.
+### ColorPicker
+
+On its own row (click the row or the swatch to open):
 
 ```lua
-Section:AddToggle({ Name = "Aimbot", Flag = "Aimbot" })
-	:AddKeybind({ Default = Enum.KeyCode.Q, Mode = "Hold", Flag = "AimbotKey" })
-
-local health = Section:AddToggle({ Name = "Health Bar", Default = true })
-health:AddColorPicker({ Default = Color3.fromRGB(34, 197, 94), Flag = "HealthHigh" })
-health:AddColorPicker({ Default = Color3.fromRGB(234, 179, 8),  Flag = "HealthMid" })
-health:AddColorPicker({ Default = Color3.fromRGB(239, 68, 68),  Flag = "HealthLow" })
+local Accent = Box:AddColorPicker("AccentColor", {
+	Text = "Accent",
+	Default = Color3.fromRGB(59, 130, 246),
+	Title = "Accent colour",   -- header inside the picker
+	Transparency = 0,          -- add this to show an alpha bar (0 = opaque)
+	Callback = function(color) end,
+})
 ```
 
----
+Or on a label/toggle: `Box:AddLabel("Color"):AddColorPicker("Color1", { Default = Color3.new(0, 1, 0) })`.
+
+- `.Value` is a `Color3`, `.Transparency` a number (when enabled).
+- `:SetValueRGB(Color3, transparency?)`, `:SetValue(Color3 | "#hex" | { h, s, v }, transparency?)`.
+- `:SetOpen(bool)`.
+- Saturation/value square, hue bar, optional alpha bar and a hex box.
 
 ### Slider
 
 ```lua
-local slider = Section:AddSlider({
-	Name = "Smoothing",
+Box:AddSlider("Speed", {
+	Text = "WalkSpeed",
+	Default = 16,
 	Min = 0,
-	Max = 1,
-	Default = 0.35,
-	Increment = 0.05,   -- step size; it also sets how many decimals are shown (alias: Rounding)
-	Suffix = "",        -- e.g. "%", "px", "s"
-	Flag = "Smoothing",
+	Max = 100,
+	Rounding = 0,       -- decimal places (Obsidian meaning)
+	Increment = nil,    -- step size instead of Rounding, e.g. 0.5 or 5
+	Suffix = " studs",
+	Prefix = "",
+	Compact = false,    -- smaller, no label
+	FormatDisplayValue = function(slider, value) return value .. "!" end,
 	Callback = function(value) end,
 })
 ```
 
-- Drag the track, or click anywhere on it.
-- Click the value on the right to **type an exact number**. It is rounded to `Increment` and kept between `Min` and `Max`.
-- The callback only fires when the value actually changes.
-
-| Method | Description |
-| --- | --- |
-| `slider:Set(number, silent?)` | Sets the value (rounded and kept in range). |
-| `slider:Get()` | Returns the value. |
-
----
+- Drag the bar, or click the number and type a value.
+- `:SetValue(number)`, `:SetMin(n)`, `:SetMax(n)`, `:SetPrefix(text)`, `:SetSuffix(text)`.
 
 ### Dropdown
 
 ```lua
-local dropdown = Section:AddDropdown({
-	Name = "Aim Part",
-	Options = { "Head", "Torso", "HumanoidRootPart" },  -- alias: Values
-	Default = "Head",          -- multi: a table, e.g. { "Head", "Torso" }
-	Multi = false,             -- true lets the player pick several options
-	MaxVisible = 6,            -- rows shown before the list scrolls
-	Flag = "AimPart",
-	Callback = function(value) end,  -- string, or a table of strings when Multi = true
+Box:AddDropdown("AimPart", {
+	Text = "Aim part",
+	Values = { "Head", "Torso", "HumanoidRootPart" },   -- alias: Options
+	Default = "Head",          -- a value, or an index (1)
+	Multi = false,
+	Searchable = false,        -- search box at the top of the list
+	AllowNull = false,         -- clicking the selected item clears it
+	DisabledValues = { "Torso" },
+	MaxVisibleDropdownItems = 8,
+	FormatDisplayValue = function(value) return string.upper(value) end,
+	Callback = function(value) end,
 })
 ```
 
-The list opens **inline**, pushing the elements below it down, so it is never clipped or hidden behind other elements. A single-select dropdown closes after a choice. A multi-select one stays open.
-
-| Method | Description |
-| --- | --- |
-| `dropdown:Set(value, silent?)` | Selects a value (a table when `Multi`). |
-| `dropdown:Get()` | Returns the value. |
-| `dropdown:Refresh(options, keepSelection?)` | Replaces the option list. |
-| `dropdown:SetOpen(bool)` | Opens or closes the list. |
-
-With no `Default`, the value is `nil` (or `{}` when `Multi`) and the box shows "None".
-
----
+- **Multi**: `.Value` is a set: `{ Head = true, Torso = true }`. `Default` can be a list `{ "Head" }`, a set or an index. Use `:GetActiveValues()` for a list.
+- **Dictionary values**: `Values = { head = "Head", torso = "Torso" }` stores the key and shows the label.
+- **Players / Teams**: `SpecialType = "Player"` (with `ExcludeLocalPlayer = true` to leave yourself out) or `SpecialType = "Team"` fills and updates the list automatically.
+- `:SetValue(value)`, `:SetValues(list)` (keeps the selection if it still exists), `:Refresh(list, keepSelection)`, `:AddValues(list)`, `:SetDisabledValues(list)`, `:SetOpen(bool)`.
 
 ### Button
 
 ```lua
-local button = Section:AddButton({
-	Name = "Reset Character",
-	Style = nil,          -- "Primary" for an accent-filled button
-	Callback = function() end,
+local Button = Box:AddButton({
+	Text = "Teleport",
+	Func = function() end,     -- alias: Callback
+	DoubleClick = false,       -- true = needs a second click ("Are you sure?")
+	Style = "Primary",         -- accent-filled button (optional)
+	Tooltip = "...",
+	Risky = false,
+	Disabled = false,
 })
+
+Box:AddButton("Unload", function() RebornUI:Unload() end)   -- short form
+
+Button:AddButton({ Text = "Sub button", Func = function() end })   -- sits next to it
 ```
 
-Buttons scale slightly when pressed and show a ripple where they were clicked.
-
-| Method | Description |
-| --- | --- |
-| `button:SetText(text)` | Changes the label. |
-| `button:Fire()` | Runs the callback without a click. |
-
----
-
-### Keybind
-
-```lua
-local keybind = Section:AddKeybind({
-	Name = "Menu Key",
-	Default = Enum.KeyCode.RightShift,  -- KeyCode, UserInputType (MouseButton2/3), a key name, or nil
-	Mode = "Toggle",                     -- "Toggle" or "Hold"
-	Flag = "MenuKey",
-	Callback = function(state) end,      -- Toggle: flips true/false on each press. Hold: true on press, false on release
-	ChangedCallback = function(newKey) end, -- runs when the player binds a different key
-})
-```
-
-**Binding:** click the key button. It shows `...` and the next key pressed becomes the bind.
-
-| Key | Effect while waiting |
-| --- | --- |
-| Any key, or MouseButton2/3 | Binds that key |
-| Backspace / Delete | Clears the bind (shows "None") |
-| Escape, or a left click | Cancels and keeps the old key |
-
-Keybinds do not fire while the player is typing in any TextBox, including the Roblox chat.
-
-| Member | Description |
-| --- | --- |
-| `keybind:Set(key)` | Sets the key (`Enum`, a name string, or `nil`). Fires `ChangedCallback`. |
-| `keybind:Get()` | Returns the bound `EnumItem`, or `nil`. |
-| `keybind.State` | Current toggle/hold state. |
-| `keybind.Mode` | `"Toggle"` or `"Hold"`. It can be changed at runtime. |
-
-Using a keybind to change the menu key:
-
-```lua
-Section:AddKeybind({
-	Name = "Menu Key",
-	Default = Enum.KeyCode.RightShift,
-	ChangedCallback = function(key)
-		Window:SetToggleKey(key)
-	end,
-})
-```
-
----
-
-### ColorPicker
-
-```lua
-local picker = Section:AddColorPicker({
-	Name = "ESP Color",
-	Default = Color3.fromRGB(59, 130, 246),
-	Flag = "EspColor",
-	Callback = function(color) end,  -- Color3
-})
-```
-
-Clicking the row or the swatch opens the picker inline. It has a saturation/value square, a hue bar and a hex box (`#RRGGBB`).
-
-| Method | Description |
-| --- | --- |
-| `picker:Set(color3 or "#hex", silent?)` | Sets the colour. |
-| `picker:Get()` | Returns the `Color3`. |
-| `picker:SetOpen(bool)` | Opens or closes the picker. |
-
----
+`Button:AddButton(...)` returns the new sub button. `:Fire()` runs the callback in code.
 
 ### Input / Textbox
 
 ```lua
-local input = Section:AddInput({   -- alias: Section:AddTextbox
-	Name = "Player Name",
+Box:AddInput("Message", {     -- alias: AddTextbox
+	Text = "Message",
 	Default = "",
 	Placeholder = "Type here...",
-	Numeric = false,       -- true: only numbers are accepted; the callback receives a number
-	MaxLength = nil,       -- cut the text to this length
-	ClearOnFocus = false,
-	Finished = true,       -- true: callback runs when focus is lost; false: on every keystroke
-	Flag = "PlayerName",
-	Callback = function(text, enterPressed) end,
+	Numeric = false,          -- only allow numbers (Value becomes a number in callbacks)
+	Finished = false,         -- true = only fire when Enter is pressed
+	ClearTextOnFocus = false,
+	MaxLength = nil,
+	Callback = function(text) end,
 })
 ```
 
-| Method | Description |
-| --- | --- |
-| `input:Set(text, silent?)` | Sets the text. |
-| `input:Get()` | Returns the text (always a string). |
-
----
+By default the callback fires on every change, like Obsidian. Use `Finished = true` to fire on Enter only.
 
 ### Label
 
 ```lua
-local label = Section:AddLabel("Some <b>rich</b> text")
--- or
-local label = Section:AddLabel({ Text = "Status: idle", Color = "TextDim" })  -- Color is a theme key
-label:Set("Status: running")
+Box:AddLabel("Plain text")
+Box:AddLabel("Long text that wraps onto more lines", true)   -- (text, doesWrap, idx)
+Box:AddLabel("Status", { Text = "Waiting...", DoesWrap = false })  -- (idx, options)
 ```
 
-Labels wrap long text and support RichText.
-
----
+- Rich text works (`<b>bold</b>`, `<font color="#ff0000">red</font>`).
+- `:SetText(text)` changes it. Labels with an index are in `RebornUI.Labels`.
+- `label:AddColorPicker(...)` and `label:AddKeyPicker(...)` add a swatch or key on the right and return the label.
+- Option `Color = "Accent"` (any theme key) colours the text.
 
 ### Paragraph
 
 ```lua
-local paragraph = Section:AddParagraph({
-	Title = "How it works",
-	Content = "Long description text. Supports <i>RichText</i>.",
-})
-paragraph:Set("New title", "New content")   -- either argument may be nil
+local P = Box:AddParagraph({ Title = "Note", Content = "Longer text with <b>rich text</b>." })
+Box:AddParagraph("Title", "Content")
+P:SetContent("New text")
 ```
-
----
 
 ### Divider
 
 ```lua
-Section:AddDivider()                 -- plain line
-Section:AddDivider("Advanced")       -- line with centred text
+Box:AddDivider()
+Box:AddDivider("Optional text")
 ```
-
----
 
 ### Viewport (3D preview)
 
-Shows a 3D model, by default **the local player's character**, slowly spinning. The player can drag it to rotate it. It updates when the character respawns.
-
 ```lua
-local preview = Section:AddViewport({
-	Name = "Preview",
+local Preview = Box:AddViewport({
 	Height = 260,
-	Model = nil,        -- a Model to show instead of the local character
+	Model = nil,        -- nil = your own character (updates when it respawns)
 	Spin = true,
-	SpinSpeed = 0.6,    -- radians per second
+	SpinSpeed = 0.6,
 	FieldOfView = 35,
-	Zoom = 1.25,        -- larger = further away
+	Zoom = 1.25,
 })
+Preview:SetModel(workspace.Dummy)
+Preview:Refresh()
+Preview:SetSpin(false)
 ```
 
-| Method | Description |
-| --- | --- |
-| `preview:SetModel(model)` | Shows a different model (it is cloned, so the original is not changed). |
-| `preview:Refresh()` | Re-clones the character (or `Model`). |
-| `preview:SetSpin(bool)` | Turns spinning on or off. |
+Drag the preview to rotate it.
+
+### KeyBox
+
+```lua
+local KeyTab = Window:AddKeyTab("Key System")
+KeyTab:AddKeyBox(function(key)
+	print("Entered key:", key)
+end)
+```
+
+An input with a **Submit** button. Options form: `AddKeyBox({ Text, Placeholder, ButtonText, Callback })`.
 
 ---
 
 ## Notifications
 
 ```lua
-Window:Notify({
+RebornUI:Notify({
 	Title = "Saved",
-	Content = "Your config was saved.",   -- supports RichText
-	Type = "Success",                     -- "Info" (accent) | "Success" | "Warning" | "Error"
-	Duration = 4,                         -- seconds
+	Content = "Your config was saved.",   -- alias: Description, Text
+	Duration = 4,                          -- alias: Time
+	Type = "Success",                      -- "Info" | "Success" | "Warning" | "Error"
 })
-
--- shortcut: a string is used as Content
-Window:Notify("Hello!")
+RebornUI:Notify("Short message", 3)
 ```
 
-Notifications slide in at the bottom-right of the screen and stack. Each has a progress bar showing the time left, and clicking one dismisses it early. `Notify` returns `{ Close = function }`, so you can also close it from code.
+Click a notification to close it early. The call returns `{ Close = fn }`.
 
 ---
 
-## Flags and configs
+## Keybind list
 
-Give an element a `Flag` and its value is always available in `RebornUI.Flags`:
-
-```lua
-local RunService = game:GetService("RunService")
-
-Section:AddSlider({ Name = "FOV", Min = 30, Max = 120, Default = 70, Flag = "FOV" })
-
-RunService.RenderStepped:Connect(function()
-	workspace.CurrentCamera.FieldOfView = RebornUI.Flags.FOV
-end)
-```
-
-Flag names must be **unique** across the whole library.
-
-### Saving and loading
+A small draggable panel that lists every key picker (except ones with `NoUI = true`) and highlights the active ones.
 
 ```lua
-local json = RebornUI:ExportConfig()   -- string
-RebornUI:LoadConfig(json)              -- sets every flagged element and fires its callback
+RebornUI.KeybindFrame.Visible = true
+RebornUI.KeybindMenu:SetVisibilityControl(true) -- hide it together with the menu
 ```
 
-`Color3`, `Enum` values (keybinds) and multi-select tables are converted to and from JSON for you. Buttons are skipped.
+---
 
-A LocalScript cannot save files. To keep configs between sessions, send the JSON to the server and store it with a DataStore:
+## Configs
+
+Every element with an id is part of the config.
 
 ```lua
--- Server Script (ServerScriptService)
-local DataStoreService = game:GetService("DataStoreService")
-local store = DataStoreService:GetDataStore("RebornUIConfigs")
-local remote = Instance.new("RemoteFunction")
-remote.Name = "RebornConfig"
-remote.Parent = game:GetService("ReplicatedStorage")
-
-remote.OnServerInvoke = function(player, action, json)
-	if action == "save" and type(json) == "string" and #json < 100000 then
-		return pcall(store.SetAsync, store, player.UserId, json)
-	elseif action == "load" then
-		local ok, data = pcall(store.GetAsync, store, player.UserId)
-		return ok and data or nil
-	end
-end
+local json = RebornUI:ExportConfig()   -- JSON string
+local data = RebornUI:GetConfig()      -- the same as a table
+RebornUI:LoadConfig(json)              -- or a table; returns true or false, "error"
 ```
 
-```lua
--- In your LocalScript
-local remote = game:GetService("ReplicatedStorage"):WaitForChild("RebornConfig")
-remote:InvokeServer("save", RebornUI:ExportConfig())
-local saved = remote:InvokeServer("load")
-if saved then RebornUI:LoadConfig(saved) end
-```
+Colours are stored as hex (plus transparency), keys as their name and mode, and multi-dropdowns as sets.
+
+LocalScripts can't write files, so store the JSON yourself (for example in a DataStore through a RemoteEvent) and pass it back to `LoadConfig`.
 
 ---
 
 ## Theming
 
-Default theme keys:
-
-| Key | Default | Used for |
-| --- | --- | --- |
-| `Accent` | `#3B82F6` | Highlights, switches, sliders, the title accent |
-| `Background` | `#0D0E12` | Window background |
-| `Sidebar` | `#101116` | Sidebar |
-| `Section` | `#14151B` | Section cards, notifications |
-| `Element` | `#1D1F26` | Inputs, dropdowns, buttons, switch tracks |
-| `ElementHover` | `#262831` | Hover state |
-| `Stroke` | `#252730` | Borders and dividers |
-| `Text` | `#ECEEF3` | Main text |
-| `TextDim` | `#9499A6` | Secondary text, toggles that are off |
-| `TextMuted` | `#5A5F6C` | Placeholders and icons |
-| `Knob` | `#FFFFFF` | Slider and switch knobs |
-| `Success` / `Warning` / `Error` | green / amber / red | Notifications, online dot |
-
-Change colours at runtime (everything tweens to the new colours):
-
 ```lua
-RebornUI:SetAccent(Color3.fromRGB(139, 92, 246))   -- purple
-
+RebornUI:SetAccent(Color3.fromRGB(139, 92, 246))
 RebornUI:SetTheme({
-	Background = Color3.fromRGB(10, 10, 14),
-	Section = Color3.fromRGB(18, 18, 24),
+	Background = Color3.fromRGB(10, 10, 12),
+	Section = Color3.fromRGB(18, 18, 22),
 })
 ```
 
-To change the theme **before** the window is built (no tween), edit the table first:
+| Key | Used for |
+| --- | --- |
+| `Accent` | Highlights, active toggles, slider fill, the "cheats" text |
+| `Background` | Window background |
+| `Sidebar` | Sidebar background |
+| `Section` | Groupboxes, notifications, tooltips |
+| `Element` | Inputs, dropdowns, toggle tracks, buttons |
+| `ElementHover` | Hovered elements |
+| `Stroke` | Borders and dividers |
+| `Text` / `TextDim` / `TextMuted` | Main, secondary and disabled text |
+| `Knob` | Toggle knob, slider knob, check mark |
+| `Success` / `Warning` / `Error` | Notification types, warning box, risky elements |
+
+Every element recolours with a short tween.
+
+---
+
+## Coming from Obsidian
+
+Most Obsidian scripts run after changing the line that loads the library:
 
 ```lua
-RebornUI.Theme.Accent = Color3.fromRGB(16, 185, 129)
-local Window = RebornUI:CreateWindow({...})
+local Library = RebornUI          -- (or require(...) / the bundled function)
+local Options, Toggles = Library.Options, Library.Toggles
+
+local Window = Library:CreateWindow({ Title = "My Hub", Footer = "v1.0", NotifySide = "Right" })
+local Tabs = { Main = Window:AddTab("Main", "user") }
+local LeftGroupBox = Tabs.Main:AddLeftGroupbox("Groupbox", "boxes")
+LeftGroupBox:AddToggle("MyToggle", { Text = "This is a toggle", Default = true })
+	:AddColorPicker("ColorPicker1", { Default = Color3.new(1, 0, 0) })
+	:AddKeyPicker("KeyPicker", { Default = "X", SyncToggleState = true, Mode = "Toggle" })
+Toggles.MyToggle:OnChanged(function() print(Toggles.MyToggle.Value) end)
 ```
 
-### Fonts
+Supported: `CreateWindow`, `AddTab`, `AddKeyTab`, `AddLeftGroupbox`/`AddRightGroupbox`/`AddGroupbox`, `AddLeftTabbox`/`AddRightTabbox`, `UpdateWarningBox`, `AddToggle`, `AddCheckbox`, `AddButton` (with sub buttons and `DoubleClick`), `AddLabel` (with pickers), `AddDivider`, `AddSlider`, `AddInput`, `AddDropdown` (`Multi`, `Searchable`, `SpecialType`, `DisabledValues`, `FormatDisplayValue`, `AllowNull`), `AddColorPicker`, `AddKeyPicker`, `Toggles`/`Options`, `OnChanged`, `OnClick`, `GetState`, `SetValue`, `SetValueRGB`, `Notify`, `OnUnload`/`Unload`, `SetNotifySide`, `SetDPIScale`, `KeybindFrame`, `KeybindMenu:SetVisibilityControl`, `ToggleKeybind`, `ForceCheckbox`, `AddDraggableLabel`, `SetCornerRadius`.
 
-```lua
-RebornUI.FontFamily = "rbxasset://fonts/families/GothamSSm.json"  -- set before CreateWindow
-```
+Not included: the `SaveManager` and `ThemeManager` add-ons (use `ExportConfig`/`LoadConfig` and `SetTheme`), the custom cursor and video/image elements.
 
 ---
 
 ## Behaviour notes
 
-- **Callbacks don't fire when an element is created.** They fire on player interaction, `:Set()`, `RebornUI:SetFlag()` and `RebornUI:LoadConfig()`. To apply defaults at startup, read `RebornUI.Flags` or call your function once yourself.
-- **`silent`:** `:Set(value, true)` updates the element without firing its callback.
-- **Errors in callbacks** are caught. They are printed with `warn("[RebornUI] Callback error: ...")` and do not break the UI. Each callback runs in its own thread, so it can yield (`task.wait`, `InvokeServer`, ...).
-- **No image assets are needed.** Icons such as the rings, chevron, search glass, folder and grip are drawn with frames. The only image is the optional window shadow (`RebornUI.ShadowImage`).
-- **Screen fit:** the window scales down to fit small screens. Touch devices get a floating draggable toggle button.
-- The window uses a `CanvasGroup` so it can fade in and out as a whole.
-
----
-
-## Full example
-
-See [`examples/demo.lua`](../examples/demo.lua) for a full menu with every element type. It uses the layout from the reference design: Combat with sub-tabs, Visuals with ESP settings and a character preview, and Character, Chat, Cloud and Settings tabs. [`example.lua`](../example.lua) is the same demo with the library bundled into one LocalScript.
+- The library makes **no sounds**. A click sound you hear comes from the game itself.
+- The window scales itself down to fit small screens. A floating toggle button appears on touch devices.
+- Everything is cleaned up by `RebornUI:Unload()`; the demo also resets the lighting through `OnUnload`.
+- Values set with `SetValue` fire callbacks just like user input. Pass `true` as the second argument where supported to skip them.
+- Changing `RebornUI.ForceCheckbox` affects toggles created afterwards.

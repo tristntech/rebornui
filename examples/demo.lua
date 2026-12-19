@@ -1,376 +1,550 @@
 --==============================================================================
--- RebornUI demo
+-- RebornUI demo (v2)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
+--
+-- Tab icons: upload assets/icons.png to Roblox once and put its image id here
+-- (see README -> Icons). Until then the tabs show a small ring instead.
 --==============================================================================
+
+-- RebornUI.IconSheet = "rbxassetid://YOUR_IMAGE_ID"
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local LocalPlayer = Players.LocalPlayer
+
+local Options = RebornUI.Options
+local Toggles = RebornUI.Toggles
 
 local function getHumanoid()
 	local character = LocalPlayer.Character
 	return character and character:FindFirstChildOfClass("Humanoid")
 end
 
-local CloudTab -- assigned below, used by the folder button
-
 local Window = RebornUI:CreateWindow({
 	Title = "reborn",
 	TitleAccent = "cheats",
-	Subtitle = "Guild Wars",
+	Footer = "Guild Wars",
 	LogoText = "RC",
 	UserTitle = "Lifetime",
 	UserSubtitle = "Premium: Yes",
 	ToggleKey = Enum.KeyCode.RightShift,
-	Size = Vector2.new(720, 500),
-	FolderCallback = function()
-		if CloudTab then
-			CloudTab:Select()
-		end
-	end,
+	NotifySide = "Right",
+	Size = Vector2.new(740, 520),
 })
 
 --==============================================================================
--- Combat
+-- Combat  (sub-tabs + two columns, like the reference menu)
 --==============================================================================
-local Combat = Window:AddTab({ Name = "Combat" })
-local CombatMain = Combat:AddSubTab("Combat")
-local AimAssist = Combat:AddSubTab("Aim Assist")
-local Autofarm = Combat:AddSubTab("Autofarm")
+local Combat = Window:AddTab("Combat", "crosshair")
+local CombatMain = Combat:AddSubTab("Combat", "swords")
+local AimAssist = Combat:AddSubTab("Aim Assist", "target")
+local Autofarm = Combat:AddSubTab("Autofarm", "bot")
 
-local Silent = CombatMain:AddSection({ Name = "Silent Aim", Side = "Left" })
-local SilentEnabled = Silent:AddToggle({
-	Name = "Enabled",
-	Flag = "SilentAim_Enabled",
+local Silent = CombatMain:AddLeftGroupbox("Silent Aim", "crosshair")
+Silent:AddToggle("SilentAim_Enabled", {
+	Text = "Enabled",
 	Tooltip = "Master switch for this section",
 	Callback = function(value)
 		print("[demo] Silent Aim enabled:", value)
 	end,
-})
-SilentEnabled:AddKeybind({ Flag = "SilentAim_Key", Mode = "Toggle" })
-Silent:AddToggle({ Name = "Auto Shoot", Flag = "SilentAim_AutoShoot" })
-Silent:AddToggle({ Name = "Use FOV", Flag = "SilentAim_UseFOV", Default = true })
-Silent:AddDropdown({
-	Name = "Aim Part",
-	Flag = "SilentAim_Part",
-	Options = { "Head", "Torso", "HumanoidRootPart", "Random" },
+}):AddKeybind("SilentAim_Key", { Mode = "Toggle", Text = "Silent Aim" })
+Silent:AddToggle("SilentAim_AutoShoot", { Text = "Auto Shoot" })
+Silent:AddToggle("SilentAim_UseFOV", { Text = "Use FOV", Default = true })
+Silent:AddDropdown("SilentAim_Part", {
+	Text = "Aim Part",
+	Values = { "Head", "Torso", "HumanoidRootPart", "Random" },
 	Default = "Head",
 	Callback = function(value)
 		print("[demo] Aim part:", value)
 	end,
 })
-Silent:AddSlider({ Name = "Hit Chance", Flag = "SilentAim_HitChance", Min = 0, Max = 100, Default = 100, Suffix = "%" })
-Silent:AddSlider({ Name = "Max Distance", Flag = "SilentAim_Distance", Min = 0, Max = 2500, Default = 1200 })
-Silent:AddToggle({ Name = "Wall Check", Flag = "SilentAim_WallCheck", Default = true })
-Silent:AddToggle({ Name = "Alive Check", Flag = "SilentAim_AliveCheck", Default = true })
-Silent:AddToggle({ Name = "ForceField Check", Flag = "SilentAim_FFCheck", Default = true })
-Silent:AddToggle({ Name = "Target Bots / Tutorial", Flag = "SilentAim_Bots", Default = true })
+Silent:AddSlider("SilentAim_HitChance", { Text = "Hit Chance", Min = 0, Max = 100, Default = 100, Suffix = "%" })
+Silent:AddSlider("SilentAim_Distance", { Text = "Max Distance", Min = 0, Max = 2500, Default = 1200, Suffix = " studs" })
+Silent:AddToggle("SilentAim_WallCheck", { Text = "Wall Check", Default = true })
+Silent:AddToggle("SilentAim_AliveCheck", { Text = "Alive Check", Default = true })
+Silent:AddToggle("SilentAim_FFCheck", { Text = "ForceField Check", Default = true })
 
-local Aimbot = CombatMain:AddSection({ Name = "Aimbot", Side = "Right" })
-Aimbot:AddToggle({ Name = "Enabled", Flag = "Aimbot_Enabled" }):AddKeybind({ Flag = "Aimbot_Key", Mode = "Hold" })
-Aimbot:AddToggle({ Name = "Use FOV", Flag = "Aimbot_UseFOV", Default = true })
-Aimbot:AddDropdown({ Name = "Aim Part", Flag = "Aimbot_Part", Options = { "Head", "Torso", "HumanoidRootPart" }, Default = "Head" })
-Aimbot:AddSlider({ Name = "Strength", Flag = "Aimbot_Strength", Min = 1, Max = 5, Default = 5 })
-Aimbot:AddSlider({ Name = "Speed", Flag = "Aimbot_Speed", Min = 1, Max = 10, Default = 2 })
-Aimbot:AddSlider({ Name = "Smoothing", Flag = "Aimbot_Smoothing", Min = 0, Max = 1, Increment = 0.05, Default = 0.35 })
-Aimbot:AddSlider({ Name = "Max Distance", Flag = "Aimbot_Distance", Min = 0, Max = 2500, Default = 1200 })
-Aimbot:AddToggle({ Name = "Wall Check", Flag = "Aimbot_WallCheck", Default = true })
-Aimbot:AddToggle({ Name = "Alive Check", Flag = "Aimbot_AliveCheck", Default = true })
+local Aimbot = CombatMain:AddRightGroupbox("Aimbot", "target")
+Aimbot:AddToggle("Aimbot_Enabled", { Text = "Enabled" })
+	:AddKeyPicker("Aimbot_Key", { Default = "MB2", Mode = "Hold", SyncToggleState = true, Text = "Aimbot" })
+Aimbot:AddToggle("Aimbot_UseFOV", { Text = "Use FOV", Default = true })
+Aimbot:AddDropdown("Aimbot_Part", { Text = "Aim Part", Values = { "Head", "Torso", "HumanoidRootPart" }, Default = 1 })
+Aimbot:AddSlider("Aimbot_Strength", { Text = "Strength", Min = 1, Max = 5, Default = 5 })
+Aimbot:AddSlider("Aimbot_Smoothing", { Text = "Smoothing", Min = 0, Max = 1, Rounding = 2, Default = 0.35 })
+Aimbot:AddSlider("Aimbot_Distance", { Text = "Max Distance", Min = 0, Max = 2500, Default = 1200 })
+Aimbot:AddToggle("Aimbot_WallCheck", { Text = "Wall Check", Default = true })
+Aimbot:AddToggle("Aimbot_Rage", { Text = "Rage Mode", Risky = true, Tooltip = "Risky options are drawn in red" })
 
-local FOV = AimAssist:AddSection({ Name = "FOV Circle" })
-FOV:AddToggle({ Name = "Show FOV", Flag = "FOV_Show", Default = true }):AddColorPicker({ Flag = "FOV_Color", Default = Color3.fromRGB(59, 130, 246) })
-FOV:AddSlider({ Name = "Radius", Flag = "FOV_Radius", Min = 10, Max = 600, Default = 150, Suffix = "px" })
-FOV:AddSlider({ Name = "Thickness", Flag = "FOV_Thickness", Min = 1, Max = 5, Increment = 0.5, Default = 1.5 })
+local FOV = AimAssist:AddLeftGroupbox("FOV Circle", "circle")
+FOV:AddToggle("FOV_Show", { Text = "Show Circle", Default = true }):AddColorPicker("FOV_Color", { Default = Color3.fromRGB(59, 130, 246), Title = "Circle colour" })
+FOV:AddSlider("FOV_Radius", { Text = "Radius", Min = 10, Max = 600, Default = 120, Suffix = "px" })
+FOV:AddSlider("FOV_Thickness", { Text = "Thickness", Min = 1, Max = 5, Rounding = 1, Default = 1.5, Compact = true })
 
-local Prediction = AimAssist:AddSection({ Name = "Prediction" })
-Prediction:AddToggle({ Name = "Velocity Prediction", Flag = "Pred_Enabled" })
-Prediction:AddSlider({ Name = "Multiplier", Flag = "Pred_Mult", Min = 0, Max = 2, Increment = 0.01, Default = 0.13 })
-Prediction:AddParagraph({ Title = "Note", Content = "Everything in this demo only prints to the output. Hook your own logic into the callbacks or read <b>RebornUI.Flags</b>." })
+local Prediction = AimAssist:AddRightGroupbox("Prediction", "activity")
+Prediction:AddToggle("Pred_Enabled", { Text = "Velocity Prediction" })
+Prediction:AddSlider("Pred_Amount", { Text = "Amount", Min = 0, Max = 1, Rounding = 3, Default = 0.135 })
+Prediction:AddParagraph({
+	Title = "Note",
+	Content = "Everything in this demo only prints to the output. Hook your own logic into the callbacks, or read <b>Toggles.X.Value</b> / <b>Options.X.Value</b>.",
+})
 
-local Farm = Autofarm:AddSection({ Name = "Autofarm" })
-Farm:AddToggle({ Name = "Enabled", Flag = "Farm_Enabled" })
-Farm:AddDropdown({ Name = "Targets", Flag = "Farm_Targets", Multi = true, Options = { "Coins", "Chests", "Bosses", "Quests", "Ores" }, Default = { "Coins", "Chests" } })
-Farm:AddSlider({ Name = "Delay", Flag = "Farm_Delay", Min = 0, Max = 5, Increment = 0.1, Default = 0.5, Suffix = "s" })
+local Farm = Autofarm:AddLeftGroupbox({ Name = "Autofarm", Description = "Example of a groupbox description", IconName = "bot" })
+Farm:AddToggle("Farm_Enabled", { Text = "Enabled" })
+Farm:AddDropdown("Farm_Targets", {
+	Text = "Targets",
+	Values = { "Bandits", "Wolves", "Guards", "Bosses" },
+	Multi = true,
+	Default = { "Bandits", "Wolves" },
+	Callback = function(selected)
+		local list = {}
+		for name in pairs(selected) do
+			table.insert(list, name)
+		end
+		print("[demo] Farm targets:", table.concat(list, ", "))
+	end,
+})
+Farm:AddDropdown("Farm_Player", { Text = "Follow Player", SpecialType = "Player", ExcludeLocalPlayer = true, AllowNull = true, Searchable = true })
 
 --==============================================================================
--- Character (these actually work in your game)
+-- Character  (these actually work)
 --==============================================================================
-local Character = Window:AddTab({ Name = "Character" })
+local Character = Window:AddTab("Character", "person-standing")
 
-local Movement = Character:AddSection({ Name = "Movement", Side = "Left" })
-Movement:AddSlider({
-	Name = "WalkSpeed",
-	Flag = "Char_WalkSpeed",
-	Min = 0,
-	Max = 120,
-	Default = 16,
-	Callback = function(value)
+local Movement = Character:AddLeftGroupbox("Movement", "footprints")
+Movement:AddToggle("Char_SpeedEnabled", {
+	Text = "Custom WalkSpeed",
+	Callback = function()
 		local humanoid = getHumanoid()
 		if humanoid then
+			humanoid.WalkSpeed = Toggles.Char_SpeedEnabled.Value and Options.Char_WalkSpeed.Value or 16
+		end
+	end,
+})
+Movement:AddSlider("Char_WalkSpeed", {
+	Text = "WalkSpeed",
+	Min = 16,
+	Max = 120,
+	Default = 32,
+	Callback = function(value)
+		local humanoid = getHumanoid()
+		if humanoid and Toggles.Char_SpeedEnabled.Value then
 			humanoid.WalkSpeed = value
 		end
 	end,
 })
-Movement:AddSlider({
-	Name = "JumpPower",
-	Flag = "Char_JumpPower",
-	Min = 0,
-	Max = 200,
-	Default = 50,
+Movement:AddToggle("Char_JumpEnabled", {
+	Text = "Custom JumpPower",
 	Callback = function(value)
 		local humanoid = getHumanoid()
 		if humanoid then
 			humanoid.UseJumpPower = true
+			humanoid.JumpPower = value and Options.Char_JumpPower.Value or 50
+		end
+	end,
+})
+Movement:AddSlider("Char_JumpPower", {
+	Text = "JumpPower",
+	Min = 50,
+	Max = 250,
+	Default = 90,
+	Callback = function(value)
+		local humanoid = getHumanoid()
+		if humanoid and Toggles.Char_JumpEnabled.Value then
 			humanoid.JumpPower = value
 		end
 	end,
 })
-Movement:AddButton({
-	Name = "Reset Movement",
-	Callback = function()
-		RebornUI:SetFlag("Char_WalkSpeed", 16)
-		RebornUI:SetFlag("Char_JumpPower", 50)
-		Window:Notify({ Title = "Movement", Content = "WalkSpeed and JumpPower reset.", Type = "Success" })
-	end,
-})
 
-local CameraSection = Character:AddSection({ Name = "Camera", Side = "Right" })
-CameraSection:AddSlider({
-	Name = "Field of View",
-	Flag = "Cam_FOV",
-	Min = 50,
+local CameraBox = Character:AddRightGroupbox("Camera", "camera")
+CameraBox:AddSlider("Cam_FOV", {
+	Text = "Field of View",
+	Min = 40,
 	Max = 120,
 	Default = 70,
+	Suffix = "°",
 	Callback = function(value)
 		workspace.CurrentCamera.FieldOfView = value
 	end,
 })
-CameraSection:AddKeybind({
-	Name = "Zoom (hold)",
-	Flag = "Cam_ZoomKey",
-	Default = Enum.KeyCode.Z,
+CameraBox:AddKeybind("Cam_ZoomKey", {
+	Text = "Hold to Zoom",
+	Default = "C",
 	Mode = "Hold",
 	Callback = function(held)
-		workspace.CurrentCamera.FieldOfView = held and 30 or RebornUI.Flags.Cam_FOV
+		workspace.CurrentCamera.FieldOfView = held and 30 or Options.Cam_FOV.Value
 	end,
 })
 
--- keep movement values after respawning
 LocalPlayer.CharacterAdded:Connect(function(character)
 	local humanoid = character:WaitForChild("Humanoid")
-	humanoid.WalkSpeed = RebornUI.Flags.Char_WalkSpeed or 16
-	humanoid.UseJumpPower = true
-	humanoid.JumpPower = RebornUI.Flags.Char_JumpPower or 50
+	if Toggles.Char_SpeedEnabled.Value then
+		humanoid.WalkSpeed = Options.Char_WalkSpeed.Value
+	end
+	if Toggles.Char_JumpEnabled.Value then
+		humanoid.UseJumpPower = true
+		humanoid.JumpPower = Options.Char_JumpPower.Value
+	end
 end)
 
 --==============================================================================
 -- Visuals
 --==============================================================================
-local Visuals = Window:AddTab({ Name = "Visuals" })
-local VisualsMain = Visuals:AddSubTab("Visuals")
-local ESP = Visuals:AddSubTab("ESP")
-local WorldESP = Visuals:AddSubTab("World ESP")
-local HitEffects = Visuals:AddSubTab("Hit Effects")
+local Visuals = Window:AddTab("Visuals", "eye")
+local VisualsMain = Visuals:AddSubTab("World", "sun")
+local ESP = Visuals:AddSubTab("ESP", "scan")
+local HitEffects = Visuals:AddSubTab("Hit Effects", "sparkles")
 
--- Visuals > Visuals : lighting controls that really work
-local World = VisualsMain:AddSection({ Name = "World" })
 local original = {
-	Ambient = Lighting.Ambient,
 	Brightness = Lighting.Brightness,
 	ClockTime = Lighting.ClockTime,
+	Ambient = Lighting.Ambient,
 	GlobalShadows = Lighting.GlobalShadows,
 }
-World:AddToggle({
-	Name = "Fullbright",
-	Flag = "World_Fullbright",
-	Callback = function(on)
-		Lighting.Ambient = on and Color3.new(1, 1, 1) or original.Ambient
-		Lighting.Brightness = on and 2 or original.Brightness
-		Lighting.GlobalShadows = not on and original.GlobalShadows
+
+local World = VisualsMain:AddLeftGroupbox("World", "sun")
+World:AddToggle("World_Fullbright", {
+	Text = "Fullbright",
+	Callback = function(value)
+		Lighting.Brightness = value and 3 or original.Brightness
+		Lighting.GlobalShadows = not value and original.GlobalShadows
 	end,
 })
-World:AddSlider({
-	Name = "Time of Day",
-	Flag = "World_Time",
+World:AddSlider("World_Time", {
+	Text = "Time of Day",
 	Min = 0,
 	Max = 24,
-	Increment = 0.25,
-	Default = math.floor(original.ClockTime * 4 + 0.5) / 4,
-	Suffix = "h",
+	Rounding = 1,
+	Default = math.floor(original.ClockTime * 10) / 10,
+	FormatDisplayValue = function(_, value)
+		local hours = math.floor(value)
+		local minutes = math.floor((value - hours) * 60)
+		return string.format("%02d:%02d", hours, minutes)
+	end,
 	Callback = function(value)
 		Lighting.ClockTime = value
 	end,
 })
-World:AddColorPicker({
-	Name = "Ambient",
-	Flag = "World_Ambient",
+World:AddLabel("Ambient"):AddColorPicker("World_Ambient", {
 	Default = original.Ambient,
+	Title = "Ambient",
 	Callback = function(color)
 		Lighting.Ambient = color
 	end,
 })
+World:AddButton({
+	Text = "Reset Lighting",
+	DoubleClick = true,
+	Tooltip = "Click twice to confirm",
+	Func = function()
+		Toggles.World_Fullbright:SetValue(false)
+		Options.World_Time:SetValue(original.ClockTime)
+		Options.World_Ambient:SetValueRGB(original.Ambient)
+	end,
+})
 
-local Crosshair = VisualsMain:AddSection({ Name = "Crosshair" })
-Crosshair:AddToggle({ Name = "Enabled", Flag = "Cross_Enabled" }):AddColorPicker({ Flag = "Cross_Color", Default = Color3.new(1, 1, 1) })
-Crosshair:AddDropdown({ Name = "Style", Flag = "Cross_Style", Options = { "Cross", "Dot", "Circle", "T-Shape" }, Default = "Cross" })
-Crosshair:AddSlider({ Name = "Size", Flag = "Cross_Size", Min = 2, Max = 30, Default = 10 })
+local Crosshair = VisualsMain:AddRightGroupbox("Crosshair", "crosshair")
+Crosshair:AddToggle("Cross_Enabled", { Text = "Custom Crosshair" }):AddColorPicker("Cross_Color", { Default = Color3.new(1, 1, 1) })
+Crosshair:AddSlider("Cross_Size", { Text = "Size", Min = 2, Max = 30, Default = 10 })
+Crosshair:AddDropdown("Cross_Style", { Text = "Style", Values = { "Cross", "Dot", "Circle", "T-Shape" }, Default = 1 })
 
--- Visuals > ESP : layout from the reference screenshot
-local EspSettings = ESP:AddSection({ Name = "Settings", Side = "Left" })
-EspSettings:AddToggle({ Name = "Enabled", Flag = "ESP_Enabled" })
-EspSettings:AddToggle({ Name = "Bounding Box", Flag = "ESP_Box", Default = true }):AddColorPicker({ Flag = "ESP_BoxColor", Default = Color3.new(1, 1, 1) })
-EspSettings:AddToggle({ Name = "Box Fill", Flag = "ESP_BoxFill" }):AddColorPicker({ Flag = "ESP_BoxFillColor", Default = Color3.new(1, 1, 1) })
-EspSettings:AddToggle({ Name = "Dynamic", Flag = "ESP_Dynamic" })
-EspSettings:AddToggle({ Name = "Box Glow", Flag = "ESP_Glow" }):AddColorPicker({ Flag = "ESP_GlowColor", Default = Color3.new(1, 1, 1) })
-local HealthBar = EspSettings:AddToggle({ Name = "Health Bar", Flag = "ESP_HealthBar", Default = true })
-HealthBar:AddColorPicker({ Flag = "ESP_HealthHigh", Default = Color3.fromRGB(34, 197, 94) })
-HealthBar:AddColorPicker({ Flag = "ESP_HealthMid", Default = Color3.fromRGB(234, 179, 8) })
-HealthBar:AddColorPicker({ Flag = "ESP_HealthLow", Default = Color3.fromRGB(239, 68, 68) })
-EspSettings:AddToggle({ Name = "Health Text", Flag = "ESP_HealthText" })
-EspSettings:AddToggle({ Name = "Name", Flag = "ESP_Name", Default = true }):AddColorPicker({ Flag = "ESP_NameColor", Default = Color3.new(1, 1, 1) })
-EspSettings:AddToggle({ Name = "Distance", Flag = "ESP_Distance", Default = true }):AddColorPicker({ Flag = "ESP_DistanceColor", Default = Color3.new(1, 1, 1) })
-EspSettings:AddToggle({ Name = "Weapon", Flag = "ESP_Weapon" }):AddColorPicker({ Flag = "ESP_WeaponColor", Default = Color3.new(1, 1, 1) })
-EspSettings:AddToggle({ Name = "Team", Flag = "ESP_Team", Default = true }):AddColorPicker({ Flag = "ESP_TeamColor", Default = Color3.new(1, 1, 1) })
+local EspSettings = ESP:AddLeftGroupbox("Settings", "settings")
+EspSettings:AddToggle("ESP_Enabled", { Text = "Enabled" }):AddKeybind("ESP_Key", { Default = "Z" })
+EspSettings:AddToggle("ESP_Box", { Text = "Box" }):AddColorPicker("ESP_BoxColor", { Default = Color3.fromRGB(59, 130, 246) })
+EspSettings:AddToggle("ESP_Name", { Text = "Name", Default = true }):AddColorPicker("ESP_NameColor", { Default = Color3.new(1, 1, 1) })
+EspSettings:AddToggle("ESP_Health", { Text = "Health Bar", Default = true })
+EspSettings:AddToggle("ESP_Chams", { Text = "Chams" })
+	:AddColorPicker("ESP_ChamsFill", { Default = Color3.fromRGB(239, 68, 68), Transparency = 0.5, Title = "Fill" })
+	:AddColorPicker("ESP_ChamsOutline", { Default = Color3.new(1, 1, 1), Title = "Outline" })
+EspSettings:AddDropdown("ESP_Teams", { Text = "Show", Values = { "Enemies", "Teammates", "NPCs" }, Multi = true, Default = { "Enemies" } })
+EspSettings:AddSlider("ESP_Distance", { Text = "Max Distance", Min = 50, Max = 5000, Default = 1500, Suffix = " studs" })
 
-local Preview = ESP:AddSection({ Name = "Preview", Side = "Right" })
+local Preview = ESP:AddRightGroupbox("Preview", "user")
 Preview:AddViewport({ Height = 300, Spin = true })
-Preview:AddLabel("Drag the model to rotate it.")
 
-local WorldItems = WorldESP:AddSection({ Name = "Items" })
-WorldItems:AddToggle({ Name = "Show Items", Flag = "WESP_Items" }):AddColorPicker({ Flag = "WESP_ItemColor", Default = Color3.fromRGB(250, 204, 21) })
-WorldItems:AddSlider({ Name = "Max Distance", Flag = "WESP_Distance", Min = 50, Max = 3000, Default = 800 })
-
-local Hits = HitEffects:AddSection({ Name = "Hit Effects" })
-Hits:AddDropdown({ Name = "Effects", Flag = "Hit_Effects", Multi = true, Options = { "Hitmarker", "Sound", "Particles", "Damage Numbers" }, Default = { "Hitmarker" } })
-Hits:AddColorPicker({ Name = "Hitmarker Color", Flag = "Hit_Color", Default = Color3.fromRGB(239, 68, 68) })
+local Hits = HitEffects:AddLeftGroupbox("Hit Effects", "sparkles")
+Hits:AddToggle("Hit_Marker", { Text = "Hit Marker" })
+Hits:AddDropdown("Hit_Sound", { Text = "Hit Sound", Values = { "None", "Bell", "Pop", "Click" }, Default = "None" })
 
 --==============================================================================
 -- Chat
 --==============================================================================
-local Chat = Window:AddTab({ Name = "Chat" })
-local ChatSection = Chat:AddSection({ Name = "Message Preview", Side = "Left" })
-local messageInput = ChatSection:AddInput({ Name = "Message", Placeholder = "Type something...", Flag = "Chat_Message" })
-ChatSection:AddButton({
-	Name = "Show as Notification",
-	Style = "Primary",
-	Callback = function()
-		local text = messageInput:Get()
-		Window:Notify({ Title = LocalPlayer.DisplayName, Content = text ~= "" and text or "(empty message)" })
+local Chat = Window:AddTab("Chat", "message-circle")
+local ChatBox = Chat:AddLeftGroupbox("Message Preview", "message-square")
+ChatBox:AddInput("Chat_Message", { Text = "Message", Placeholder = "Type something...", Default = "" })
+ChatBox:AddButton({
+	Text = "Preview as notification",
+	Func = function()
+		RebornUI:Notify({ Title = "Message", Description = Options.Chat_Message.Value ~= "" and Options.Chat_Message.Value or "(empty)", Time = 3 })
+	end,
+}):AddButton({
+	Text = "Clear",
+	Func = function()
+		Options.Chat_Message:SetValue("")
 	end,
 })
-local ChatInfo = Chat:AddSection({ Name = "Info", Side = "Right" })
-ChatInfo:AddParagraph({ Title = "Inputs", Content = "Inputs fire their callback when focus is lost. Pass <b>Finished = false</b> to fire on every keystroke." })
-ChatInfo:AddDivider("Notification types")
+
+local Notifications = Chat:AddRightGroupbox("Notifications", "bell")
 for _, kind in ipairs({ "Info", "Success", "Warning", "Error" }) do
-	ChatInfo:AddButton({
-		Name = kind,
-		Callback = function()
-			Window:Notify({ Title = kind, Content = "This is a " .. string.lower(kind) .. " notification.", Type = kind, Duration = 4 })
-		end,
-	})
+	Notifications:AddButton(kind, function()
+		RebornUI:Notify({ Title = kind, Content = "This is a " .. string.lower(kind) .. " notification.", Type = kind, Duration = 4 })
+	end)
 end
+
+--==============================================================================
+-- Obsidian-style  (shows that Obsidian-style scripts work too)
+--==============================================================================
+local Library = RebornUI -- the same object; Obsidian scripts call it `Library`
+local Extra = Window:AddTab("Extras", "boxes")
+
+Extra:UpdateWarningBox({
+	Visible = true,
+	Title = "Heads up",
+	Text = "This tab is written exactly like an Obsidian script: AddLeftGroupbox, AddLeftTabbox, Toggles/Options and :OnChanged.",
+	IsNormal = true,
+})
+
+local LeftGroupBox = Extra:AddLeftGroupbox("Groupbox", "boxes")
+LeftGroupBox:AddToggle("MyToggle", {
+	Text = "This is a toggle",
+	Tooltip = "This is a tooltip",
+	DisabledTooltip = "I am disabled!",
+	Default = true,
+	Callback = function(value)
+		print("[demo] MyToggle changed to:", value)
+	end,
+}):AddColorPicker("ColorPicker1", {
+	Default = Color3.new(1, 0, 0),
+	Title = "Some color1",
+	Transparency = 0,
+}):AddKeyPicker("KeyPicker", {
+	Default = "X",
+	SyncToggleState = true,
+	Mode = "Toggle",
+	Text = "Auto lockpick safes",
+})
+
+Toggles.MyToggle:OnChanged(function()
+	print("[demo] MyToggle is now", Toggles.MyToggle.Value)
+end)
+
+LeftGroupBox:AddCheckbox("MyCheckbox", { Text = "This is a checkbox", Default = true })
+LeftGroupBox:AddToggle("DisabledToggle", { Text = "Disabled toggle", Disabled = true, DisabledTooltip = "I am disabled!" })
+
+local MyButton = LeftGroupBox:AddButton({
+	Text = "Button",
+	Func = function()
+		print("[demo] You clicked a button!")
+	end,
+	DoubleClick = false,
+})
+MyButton:AddButton({
+	Text = "Sub button",
+	Func = function()
+		print("[demo] You clicked a sub button!")
+	end,
+	DoubleClick = true,
+	Tooltip = "Double-click me",
+})
+
+LeftGroupBox:AddLabel("This is a label")
+LeftGroupBox:AddLabel("This is a label\n\nwhich wraps its text!", true)
+LeftGroupBox:AddDivider()
+LeftGroupBox:AddSlider("MySlider", {
+	Text = "This is my slider!",
+	Default = 0,
+	Min = 0,
+	Max = 5,
+	Rounding = 1,
+	Compact = false,
+	Callback = function(value)
+		print("[demo] MySlider was changed! New value:", value)
+	end,
+})
+LeftGroupBox:AddInput("MyTextbox", {
+	Default = "My textbox!",
+	Numeric = false,
+	Finished = false,
+	ClearTextOnFocus = true,
+	Text = "This is a textbox",
+	Tooltip = "This is a tooltip",
+	Placeholder = "Placeholder text",
+})
+Options.MyTextbox:OnChanged(function()
+	print("[demo] Text updated. New text:", Options.MyTextbox.Value)
+end)
+
+local RightGroupbox = Extra:AddRightGroupbox("Groupbox #2", "layers")
+RightGroupbox:AddDropdown("MyDropdown", {
+	Values = { "This", "is", "a", "dropdown" },
+	Default = 1,
+	Multi = false,
+	Text = "A dropdown",
+	Tooltip = "This is a tooltip",
+	Searchable = true,
+	Callback = function(value)
+		print("[demo] Dropdown got changed. New value:", value)
+	end,
+	DisabledValues = { "a" },
+})
+RightGroupbox:AddDropdown("MyMultiDropdown", {
+	Values = { "This", "is", "a", "dropdown" },
+	Default = 1,
+	Multi = true,
+	Text = "A multi dropdown",
+})
+RightGroupbox:AddLabel("Color"):AddColorPicker("ColorPicker", {
+	Default = Color3.new(0, 1, 0),
+	Title = "Some color",
+	Transparency = 0,
+	Callback = function(value)
+		print("[demo] Color changed!", value)
+	end,
+})
+RightGroupbox:AddLabel("Keybind"):AddKeyPicker("KeyPicker2", {
+	Default = "MB2",
+	Mode = "Hold",
+	Text = "Hold keybind",
+	Callback = function(value)
+		print("[demo] Keybind held:", value)
+	end,
+})
+Options.KeyPicker2:OnClick(function()
+	print("[demo] Keybind clicked!", Options.KeyPicker2:GetState())
+end)
+
+local TabBox = Extra:AddRightTabbox()
+local Tab1 = TabBox:AddTab("Tab 1")
+Tab1:AddToggle("Tab1Toggle", { Text = "Tab1 Toggle" })
+Tab1:AddSlider("Tab1Slider", { Text = "Tab1 Slider", Min = 0, Max = 10, Default = 3 })
+local Tab2 = TabBox:AddTab("Tab 2")
+Tab2:AddToggle("Tab2Toggle", { Text = "Tab2 Toggle" })
+Tab2:AddLabel("Each tab of a tabbox has its own content.")
 
 --==============================================================================
 -- Cloud (configs)
 --==============================================================================
-CloudTab = Window:AddTab({ Name = "Cloud" })
-local Configs = CloudTab:AddSection({ Name = "Configs", Side = "Left" })
-local configBox = Configs:AddInput({ Name = "Config JSON", Placeholder = "Export or paste a config here" })
-local savedConfig
+local Cloud = Window:AddTab("Cloud", "cloud")
+local Configs = Cloud:AddLeftGroupbox("Configs", "save")
+local savedConfig = nil
 Configs:AddButton({
-	Name = "Export Config",
-	Style = "Primary",
-	Callback = function()
+	Text = "Save config (memory)",
+	Func = function()
 		savedConfig = RebornUI:ExportConfig()
-		configBox:Set(savedConfig, true)
-		print("[demo] Config JSON:\n" .. savedConfig)
-		Window:Notify({ Title = "Configs", Content = "Config exported (also printed to the output).", Type = "Success" })
+		RebornUI:Notify({ Title = "Config saved", Content = #savedConfig .. " bytes of JSON", Type = "Success", Duration = 3 })
 	end,
 })
 Configs:AddButton({
-	Name = "Load Config",
-	Callback = function()
-		local json = configBox:Get()
-		if json == "" then
-			json = savedConfig
-		end
-		if not json then
-			Window:Notify({ Title = "Configs", Content = "Nothing to load yet.", Type = "Warning" })
+	Text = "Load config (memory)",
+	Func = function()
+		if not savedConfig then
+			RebornUI:Notify({ Title = "Nothing saved yet", Type = "Warning", Duration = 3 })
 			return
 		end
-		local ok, err = RebornUI:LoadConfig(json)
-		Window:Notify({
-			Title = "Configs",
-			Content = ok and "Config loaded." or tostring(err),
-			Type = ok and "Success" or "Error",
-		})
+		RebornUI:LoadConfig(savedConfig)
+		RebornUI:Notify({ Title = "Config loaded", Type = "Success", Duration = 3 })
 	end,
 })
-local CloudInfo = CloudTab:AddSection({ Name = "About", Side = "Right" })
-CloudInfo:AddParagraph({
-	Title = "How configs work",
-	Content = "Every element with a <b>Flag</b> is saved. Configs are JSON strings, so you can store them with a RemoteEvent + DataStore on your server.",
+Configs:AddButton({
+	Text = "Print config JSON",
+	Func = function()
+		print(RebornUI:ExportConfig())
+	end,
 })
+
+local CloudInfo = Cloud:AddRightGroupbox("About", "info")
+CloudInfo:AddParagraph({
+	Title = "Saving to disk",
+	Content = "Roblox LocalScripts can't write files. Store the JSON from <b>RebornUI:ExportConfig()</b> wherever you like (DataStore through a RemoteEvent, clipboard, ...) and pass it back to <b>RebornUI:LoadConfig(json)</b>.",
+})
+
+Window:SetFolderCallback(function()
+	Cloud:Select()
+end)
 
 --==============================================================================
 -- Settings
 --==============================================================================
-local Settings = Window:AddTab({ Name = "Settings" })
-local Menu = Settings:AddSection({ Name = "Menu", Side = "Left" })
-Menu:AddKeybind({
-	Name = "Menu Key",
-	Flag = "Menu_Key",
-	Default = Enum.KeyCode.RightShift,
-	ChangedCallback = function(key)
-		Window:SetToggleKey(key)
+local Settings = Window:AddTab("Settings", "settings")
+local Menu = Settings:AddLeftGroupbox("Menu", "wrench")
+Menu:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
+Library.ToggleKeybind = Options.MenuKeybind
+
+Menu:AddToggle("KeybindMenuOpen", {
+	Text = "Show keybind list",
+	Default = Library.KeybindFrame.Visible,
+	Callback = function(value)
+		Library.KeybindFrame.Visible = value
 	end,
 })
-Menu:AddSlider({
-	Name = "UI Scale",
-	Min = 0.6,
-	Max = 1.3,
-	Increment = 0.05,
-	Default = 1,
+Menu:AddDropdown("NotificationSide", {
+	Text = "Notification side",
+	Values = { "Left", "Right" },
+	Default = "Right",
 	Callback = function(value)
-		Window:SetScale(value)
+		Library:SetNotifySide(value)
+	end,
+})
+Menu:AddDropdown("DPIDropdown", {
+	Text = "DPI scale",
+	Values = { "75%", "90%", "100%", "110%", "125%" },
+	Default = "100%",
+	Callback = function(value)
+		Library:SetDPIScale(tonumber((string.gsub(value, "%%", ""))))
 	end,
 })
 Menu:AddButton({
-	Name = "Unload UI",
-	Callback = function()
-		Window:Destroy()
+	Text = "Unload",
+	DoubleClick = true,
+	Func = function()
+		Library:Unload()
 	end,
 })
 
-local ThemeSection = Settings:AddSection({ Name = "Theme", Side = "Right" })
-local accents = {
-	Blue = Color3.fromRGB(59, 130, 246),
-	Purple = Color3.fromRGB(139, 92, 246),
-	Rose = Color3.fromRGB(244, 63, 94),
-	Emerald = Color3.fromRGB(16, 185, 129),
-	Amber = Color3.fromRGB(245, 158, 11),
-}
-local accentPicker
-ThemeSection:AddDropdown({
-	Name = "Accent Preset",
-	Options = { "Blue", "Purple", "Rose", "Emerald", "Amber" },
-	Default = "Blue",
-	Callback = function(name)
-		accentPicker:Set(accents[name])
-	end,
-})
-accentPicker = ThemeSection:AddColorPicker({
-	Name = "Accent Color",
+local ThemeBox = Settings:AddRightGroupbox("Theme", "palette")
+local accentPicker = ThemeBox:AddColorPicker("Theme_Accent", {
+	Text = "Accent colour",
 	Default = RebornUI.Theme.Accent,
 	Callback = function(color)
 		RebornUI:SetAccent(color)
 	end,
 })
+local presets = {
+	Blue = Color3.fromRGB(59, 130, 246),
+	Purple = Color3.fromRGB(139, 92, 246),
+	Pink = Color3.fromRGB(236, 72, 153),
+	Green = Color3.fromRGB(34, 197, 94),
+	Orange = Color3.fromRGB(249, 115, 22),
+}
+ThemeBox:AddDropdown("Theme_Preset", {
+	Text = "Accent preset",
+	Values = { "Blue", "Purple", "Pink", "Green", "Orange" },
+	Default = "Blue",
+	Callback = function(name)
+		if presets[name] then
+			accentPicker:SetValueRGB(presets[name])
+		end
+	end,
+})
+ThemeBox:AddCheckbox("Theme_Checkboxes", {
+	Text = "Prefer checkboxes",
+	Tooltip = "Sets RebornUI.ForceCheckbox for toggles created after this",
+	Callback = function(value)
+		RebornUI.ForceCheckbox = value
+	end,
+})
 
-Window:Notify({
+Library:OnUnload(function()
+	Lighting.Brightness = original.Brightness
+	Lighting.ClockTime = original.ClockTime
+	Lighting.Ambient = original.Ambient
+	Lighting.GlobalShadows = original.GlobalShadows
+	print("[demo] Unloaded!")
+end)
+
+RebornUI:Notify({
 	Title = "reborncheats loaded",
 	Content = "Press <b>RightShift</b> to toggle the menu.",
 	Type = "Success",
-	Duration = 6,
+	Duration = 5,
 })

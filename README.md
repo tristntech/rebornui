@@ -4,18 +4,22 @@
 
 ---
 
-RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-column sections. It has rounded corners, smooth tweens and one accent colour that you can change while the game is running. It runs from a plain **LocalScript** and needs no image assets.
+RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-column groupboxes. It has rounded corners, smooth tweens and one accent colour that you can change while the game is running. It runs from a plain **LocalScript**.
+
+You can write menus in its own style or in the **Obsidian / Linoria style** (`AddLeftGroupbox`, `AddToggle("Idx", {...})`, `Toggles`/`Options`, `:OnChanged`), so most Obsidian scripts work as they are.
 
 ## Features
 
-- **Window**: sidebar tabs with a sliding highlight, a page title, search (Ctrl+F) and a folder button. It also has a user card with the player's avatar, drag-to-move, a resize grip and a fade + scale open animation.
-- **Tabs → Sub-tabs → Sections**: two columns. Sections alternate left and right on their own, or you can pin them with `Side`.
-- **Elements**: Toggle (with inline keybinds and colour swatches), Slider (type a value to set it exactly), Dropdown (single or multi), Button (normal or primary, with a ripple), Keybind (toggle or hold mode), ColorPicker (saturation/value square, hue bar, hex box), Input, Label, Paragraph, Divider, and a Viewport that shows a 3D preview of the player's character.
-- **Notifications** in four styles (Info, Success, Warning, Error), each with a progress bar.
-- **Tooltips** on any element.
-- **Flags & configs**: every element with a `Flag` is saved. You can export the config as JSON and load it back.
-- **Live theming**: `RebornUI:SetAccent(color)` or `RebornUI:SetTheme({...})` recolours every element with a tween.
-- **Mobile**: a floating toggle button appears on touch devices, and the window scales down to fit small screens.
+- **Window**: sidebar tabs with icons and a sliding highlight, a page title, search (Ctrl+F) and a folder button. It also has a user card with the player's avatar, drag-to-move, a resize grip and a fade + scale open animation.
+- **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions and a warning box.
+- **Elements**: Toggle (switch) and Checkbox with chained colour pickers and key pickers, Slider, Dropdown (single, multi, searchable, player/team lists), Button (with sub buttons and double-click confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (with optional transparency), Input, Label, Paragraph, Divider and a 3D character Viewport.
+- **Notifications** in four styles, each with a progress bar, on the left or right.
+- **Keybind list** panel showing which binds are active.
+- **Tooltips**, disabled tooltips and "risky" (red) elements.
+- **Configs**: export every element with an id as JSON and load it back.
+- **Live theming**: `RebornUI:SetAccent(color)` or `RebornUI:SetTheme({...})` recolours everything with a tween.
+- **Icons**: 252 [Lucide](https://lucide.dev) icons by name (`"crosshair"`, `"eye"`, `"settings"`, ...) after a one-time upload.
+- **Mobile**: a floating toggle button on touch devices, and the window scales down to fit small screens.
 
 ## Quick start
 
@@ -34,32 +38,40 @@ RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-colum
 
 ```lua
 local RebornUI = require(game:GetService("ReplicatedStorage"):WaitForChild("RebornUI"))
+local Toggles, Options = RebornUI.Toggles, RebornUI.Options
 
-local Window = RebornUI:CreateWindow({
-	Title = "reborn",
-	TitleAccent = "cheats",
-	Subtitle = "My Game",
-})
+local Window = RebornUI:CreateWindow({ Footer = "My Game" })  -- title defaults to reborncheats
 
-local Main = Window:AddTab("Main")
-local Section = Main:AddSection("General")
+local Main = Window:AddTab("Main", "user")
+local Box = Main:AddLeftGroupbox("General", "settings")
 
-Section:AddToggle({
-	Name = "Enabled",
-	Flag = "Enabled",
+Box:AddToggle("Enabled", {
+	Text = "Enabled",
 	Callback = function(value)
 		print("Enabled:", value)
 	end,
-})
+}):AddKeyPicker("EnabledKey", { Default = "E", SyncToggleState = true, Mode = "Toggle" })
 
-Section:AddSlider({ Name = "Speed", Min = 0, Max = 100, Default = 16, Flag = "Speed" })
+Box:AddSlider("Speed", { Text = "Speed", Min = 0, Max = 100, Default = 16 })
+
+print(Toggles.Enabled.Value, Options.Speed.Value)
 ```
 
-See [`examples/module_usage.client.lua`](examples/module_usage.client.lua) for a fuller example.
+See [`examples/module_usage.client.lua`](examples/module_usage.client.lua) for the RebornUI-style version.
+
+## Icons
+
+Roblox only shows images uploaded to Roblox, so the tab icons need one upload:
+
+1. Upload [`assets/icons.png`](assets/icons.png) (Studio → **Asset Manager → Bulk Import**, or the Creator Dashboard).
+2. Copy its **image** id.
+3. Add `RebornUI.IconSheet = "rbxassetid://YOUR_ID"` before `CreateWindow`, or send the id to the maintainer to make it the default.
+
+Until then, tabs show a small ring instead of an icon. Details are in the [documentation](docs/DOCUMENTATION.md#icons).
 
 ## Documentation
 
-The full API reference, with every option, method and theme key, is in **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**.
+The full API reference, with every option, method and theme key, is in **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**. It also has a section on [coming from Obsidian](docs/DOCUMENTATION.md#coming-from-obsidian).
 
 ## Repository layout
 
@@ -70,6 +82,7 @@ The full API reference, with every option, method and theme key, is in **[docs/D
 | `example.lua` | **Generated**: library + demo in one LocalScript |
 | `examples/module_usage.client.lua` | Minimal example using `require` |
 | `docs/DOCUMENTATION.md` | Full documentation |
+| `assets/icons.png` | Icon sheet to upload to Roblox |
 | `build.ps1` | Rebuilds `example.lua` from `src/` and `examples/demo.lua` |
 
 After you edit the library or the demo, rebuild the single-file example:
@@ -77,3 +90,7 @@ After you edit the library or the demo, rebuild the single-file example:
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
+
+## Credits
+
+Icons: [Lucide](https://lucide.dev), ISC licence ([`assets/LICENSE-lucide.txt`](assets/LICENSE-lucide.txt)).
