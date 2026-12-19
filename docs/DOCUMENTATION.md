@@ -87,6 +87,10 @@ Every name is in `RebornUI.IconNames`. Some useful ones: `user`, `users`, `cross
 
 With `IconSheet = ""` (or a name that isn't in the sheet) a small ring is drawn instead, so nothing breaks.
 
+If `IconSheet` is a **Decal** id, the library notices (through `MarketplaceService:GetProductInfo`), uses the decal's 420×420 thumbnail and prints a warning: the icons still show, but they are blurrier. If the sheet fails to load at all, every icon falls back to a ring and a warning is printed.
+
+To turn a Decal id into an Image id: in Studio, select any ImageLabel, paste the decal id into its **Image** property and press Enter. Studio replaces it with `rbxassetid://<image id>`.
+
 An icon can also be:
 
 - a number or numeric string: `"95816097006870"`, used as `rbxassetid://...`
@@ -132,6 +136,7 @@ RebornUI
 | `RebornUI.KeybindMenu:SetVisibilityControl(bool)` | `true` = the keybind list hides and shows together with the window. |
 | `RebornUI.NotifySide` | `"Right"` (default) or `"Left"`. |
 | `RebornUI.CornerRadius` | Default window corner radius (12). |
+| `RebornUI.ShadowTransparency` | Window shadow strength, `0.78` by default (1 = no shadow). Set it before `CreateWindow`. |
 | `RebornUI.FontFamily` | Font family used for new instances (Builder Sans). |
 | `RebornUI.Unloaded` | `true` after `Unload()`. |
 | `RebornUI:CreateWindow(options)` | Creates a window. See [Window](#window). |

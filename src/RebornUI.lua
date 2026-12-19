@@ -18,6 +18,8 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local GuiService = game:GetService("GuiService")
 local Teams = game:GetService("Teams")
+local ContentProvider = game:GetService("ContentProvider")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -79,6 +81,7 @@ local RebornUI = {
 
 	FontFamily = "rbxasset://fonts/families/BuilderSans.json",
 	ShadowImage = "rbxassetid://6014261993",
+	ShadowTransparency = 0.78, -- 0 = solid black, 1 = no shadow
 	IconSheet = "rbxassetid://105037130021660", -- assets/icons.png on Roblox (set your own id to use a different sheet)
 	IconNames = ICON_NAMES,
 
@@ -425,6 +428,78 @@ for index, name in ipairs(ICON_NAMES) do
 	ICON_INDEX[name] = index - 1
 end
 
+local SHEET_CELL = 64
+local SHEET_SIZE = 1024
+local sheetCache = {}   -- [IconSheet] = { Image = content, Scale = number }
+local sheetWatched = {} -- [content] = true once a preload was started
+local sheetFailed = {}  -- [content] = true when it failed to load
+local iconFallbacks = {} -- { { imageLabel, ring, content } }
+
+-- Works out which content id to use for Lib.IconSheet. A Decal id can't be shown
+-- in an ImageLabel, so for decals the asset thumbnail is used instead (lower res).
+local function ResolveSheet(): any
+	local sheet = Lib.IconSheet
+	if sheet == nil or sheet == "" then
+		return nil
+	end
+	local cached = sheetCache[sheet]
+	if cached then
+		return cached
+	end
+	local image = NormalizeImage(sheet)
+	local info = { Image = image, Scale = 1 }
+	local id = tonumber(string.match(tostring(image), "^rbxassetid://(%d+)$"))
+	if id then
+		local market: any = MarketplaceService
+		local ok, product = pcall(function()
+			return market:GetProductInfoAsync(id, Enum.InfoType.Asset)
+		end)
+		if not ok then
+			ok, product = pcall(function()
+				return market:GetProductInfo(id, Enum.InfoType.Asset)
+			end)
+		end
+		if ok and type(product) == "table" and product.AssetTypeId == 13 then
+			info.Image = "rbxthumb://type=Asset&id=" .. tostring(id) .. "&w=420&h=420"
+			info.Scale = 420 / SHEET_SIZE
+			warn("[RebornUI] IconSheet " .. tostring(id) .. " is a Decal id, so a low-resolution thumbnail is used."
+				.. " Set RebornUI.IconSheet to the Image id for sharp icons (see README -> Icons).")
+		end
+	end
+	sheetCache[sheet] = info
+	return info
+end
+
+-- Preloads the sheet once; if it fails, every sheet icon turns into a ring.
+local function WatchSheet(content)
+	if sheetWatched[content] then
+		return
+	end
+	sheetWatched[content] = true
+	task.spawn(function()
+		local failed = false
+		pcall(function()
+			ContentProvider:PreloadAsync({ content }, function(_, status)
+				if status == Enum.AssetFetchStatus.Failure then
+					failed = true
+				end
+			end)
+		end)
+		if not failed then
+			return
+		end
+		sheetFailed[content] = true
+		warn("[RebornUI] The icon sheet (" .. tostring(content) .. ") failed to load, so rings are shown instead."
+			.. " Make sure RebornUI.IconSheet is an Image id you can use (see README -> Icons).")
+		for _, entry in ipairs(iconFallbacks) do
+			if entry[3] == content and entry[1].Parent then
+				entry[1].Visible = false
+				entry[2].Visible = true
+			end
+		end
+	end)
+end
+
 -- Returns image, rectOffset, rectSize  (or nil when the icon can't be shown)
 local function ResolveIcon(icon: any): (any, any, any)
 	if type(icon) == "number" then
@@ -441,13 +516,17 @@ local function ResolveIcon(icon: any): (any, any, any)
 		return text, nil, nil
 	end
 	local index = ICON_INDEX[string.lower(text)]
-	local sheet = Lib.IconSheet
-	if index and sheet and sheet ~= "" then
-		return NormalizeImage(sheet),
-			Vector2.new((index % 16) * 64, math.floor(index / 16) * 64),
-			Vector2.new(64, 64)
+	if index == nil then
+		return nil, nil, nil
 	end
-	return nil, nil, nil
+	local sheet = ResolveSheet()
+	if sheet == nil or sheetFailed[sheet.Image] then
+		return nil, nil, nil
+	end
+	local cell = SHEET_CELL * sheet.Scale
+	return sheet.Image,
+		Vector2.new((index % 16) * cell, math.floor(index / 16) * cell),
+		Vector2.new(cell, cell)
 end
 
 -- Creates an icon (or a ring when the icon isn't available). Returns holder, setColor(color, time)
@@ -465,12 +544,28 @@ local function MakeIcon(parent, icon, size, ringSize, ringThickness)
 			Image = image,
 			Parent = holder,
 		})
-		if rectOffset then
-			imageLabel.ImageRectOffset = rectOffset
-			imageLabel.ImageRectSize = rectSize
+		if not rectOffset then
+			return holder, function(color, time)
+				Animate(imageLabel, { ImageColor3 = color }, time or 0)
+			end
 		end
+		imageLabel.ImageRectOffset = rectOffset
+		imageLabel.ImageRectSize = rectSize
+		-- hidden ring, shown if the sheet fails to load
+		local ring, ringStroke = Ring(holder, ringSize or math.floor(size * 0.7), nil, ringThickness or 1.6)
+		ring.Visible = false
+		if #iconFallbacks > 300 then
+			for index = #iconFallbacks, 1, -1 do
+				if iconFallbacks[index][1].Parent == nil then
+					table.remove(iconFallbacks, index)
+				end
+			end
+		end
+		table.insert(iconFallbacks, { imageLabel, ring, image })
+		WatchSheet(image)
 		return holder, function(color, time)
 			Animate(imageLabel, { ImageColor3 = color }, time or 0)
+			Animate(ringStroke, { Color = color }, time or 0)
 		end
 	end
 	local _, stroke = Ring(holder, ringSize or math.floor(size * 0.7), nil, ringThickness or 1.6)
@@ -1379,7 +1474,7 @@ function RebornUI:CreateWindow(opts)
 		Name = "Shadow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 4),
-		Size = UDim2.new(1, 70, 1, 70),
+		Size = UDim2.new(1, 46, 1, 46),
 		BackgroundTransparency = 1,
 		Image = Lib.ShadowImage,
 		ImageColor3 = Color3.new(0, 0, 0),
@@ -2030,7 +2125,7 @@ function Window:_animate(visible)
 		Tween(self._scale, { Scale = self._baseScale }, 0.4, Enum.EasingStyle.Quint)
 		Tween(self._main, { GroupTransparency = 0 }, 0.3)
 		Tween(self._outline, { Transparency = 0 }, 0.3)
-		Tween(self._shadow, { ImageTransparency = 0.45 }, 0.4)
+		Tween(self._shadow, { ImageTransparency = Lib.ShadowTransparency }, 0.4)
 	else
 		Tween(self._scale, { Scale = self._baseScale * 0.94 }, 0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		Tween(self._main, { GroupTransparency = 1 }, 0.2)
