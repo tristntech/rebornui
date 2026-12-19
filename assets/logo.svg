@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="120" viewBox="0 0 520 120">
+  <rect width="520" height="120" rx="20" fill="#0D0E12"/>
+  <rect x="0.5" y="0.5" width="519" height="119" rx="19.5" fill="none" stroke="#25272F"/>
+  <rect x="32" y="32" width="56" height="56" rx="13" fill="#1D1F26" stroke="#25272F"/>
+  <text x="60" y="70" text-anchor="middle" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="24" font-weight="700"><tspan fill="#ECEEF3">R</tspan><tspan fill="#3B82F6">C</tspan></text>
+  <text x="108" y="68" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="40" font-weight="700"><tspan fill="#ECEEF3">reborn</tspan><tspan fill="#3B82F6">cheats</tspan></text>
+  <text x="110" y="92" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="15" fill="#9499A6">RebornUI · Roblox UI library for Luau</text>
+</svg>
