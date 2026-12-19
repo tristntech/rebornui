@@ -79,7 +79,7 @@ local RebornUI = {
 
 	FontFamily = "rbxasset://fonts/families/BuilderSans.json",
 	ShadowImage = "rbxassetid://6014261993",
-	IconSheet = "", -- set to the asset id of assets/icons.png after uploading it to Roblox
+	IconSheet = "rbxassetid://105037130021660", -- assets/icons.png on Roblox (set your own id to use a different sheet)
 	IconNames = ICON_NAMES,
 
 	Theme = {

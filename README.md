@@ -61,13 +61,9 @@ See [`examples/module_usage.client.lua`](examples/module_usage.client.lua) for t
 
 ## Icons
 
-Roblox only shows images uploaded to Roblox, so the tab icons need one upload:
+Icons work out of the box: the icon sheet ([`assets/icons.png`](assets/icons.png)) is already uploaded to Roblox and set as the default (`rbxassetid://105037130021660`). Pass a Lucide name such as `"crosshair"`, `"eye"` or `"settings"` wherever an icon is accepted.
 
-1. Upload [`assets/icons.png`](assets/icons.png) (Studio → **Asset Manager → Bulk Import**, or the Creator Dashboard).
-2. Copy its **image** id.
-3. Add `RebornUI.IconSheet = "rbxassetid://YOUR_ID"` before `CreateWindow`, or send the id to the maintainer to make it the default.
-
-Until then, tabs show a small ring instead of an icon. Details are in the [documentation](docs/DOCUMENTATION.md#icons).
+To use your own upload instead, set `RebornUI.IconSheet = "rbxassetid://YOUR_ID"` before `CreateWindow`. Details are in the [documentation](docs/DOCUMENTATION.md#icons).
 
 ## Documentation
 

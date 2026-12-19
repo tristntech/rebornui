@@ -3,11 +3,9 @@
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
--- Tab icons: upload assets/icons.png to Roblox once and put its image id here
--- (see README -> Icons). Until then the tabs show a small ring instead.
+-- Tab icons use Lucide names ("crosshair", "eye", ...). The icon sheet is
+-- built into the library; see README -> Icons to use your own upload.
 --==============================================================================
-
--- RebornUI.IconSheet = "rbxassetid://YOUR_IMAGE_ID"
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")

@@ -9,7 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RebornUI = require(ReplicatedStorage:WaitForChild("RebornUI"))
 
--- Optional: the image id of assets/icons.png after you upload it to Roblox
+-- Optional: use your own upload of assets/icons.png instead of the built-in one
 -- RebornUI.IconSheet = "rbxassetid://YOUR_IMAGE_ID"
 
 local Window = RebornUI:CreateWindow({
