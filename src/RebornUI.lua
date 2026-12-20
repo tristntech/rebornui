@@ -1486,14 +1486,27 @@ function RebornUI:CreateWindow(opts)
 	})
 	window._shadow = shadow
 
-	local mainCorner = Corner(radius)
-	local main = Create("CanvasGroup", {
-		Name = "Main",
+	-- The window is a plain Frame so it always redraws live. It is moved into the
+	-- CanvasGroup below only while the open/close fade plays (a CanvasGroup caches
+	-- its contents as an image, which left toggles and other elements stale).
+	local fader = Create("CanvasGroup", {
+		Name = "Fader",
 		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
 		GroupTransparency = 1,
 		ZIndex = 1,
-		Theme = { BackgroundColor3 = "Background" },
 		Parent = holder,
+	})
+	window._fader = fader
+	window._animToken = 0
+
+	local mainCorner = Corner(radius)
+	local main = Create("Frame", {
+		Name = "Main",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 1,
+		Theme = { BackgroundColor3 = "Background" },
+		Parent = fader,
 	}, { mainCorner })
 	window._main = main
 
@@ -1508,15 +1521,24 @@ function RebornUI:CreateWindow(opts)
 	local outlineStroke = Stroke("Stroke", 1, 1)
 	outlineStroke.Parent = outline
 	window._outline = outlineStroke
-	window._corners = { mainCorner, outlineCorner }
 
 	------------------------------------------------------------------ sidebar
+	-- rounded on the left (the window no longer clips its children), square on the right
+	local sidebarCorner = Corner(radius)
 	local sidebar = Create("Frame", {
 		Name = "Sidebar",
 		Size = UDim2.new(0, sidebarWidth, 1, 0),
 		Theme = { BackgroundColor3 = "Sidebar" },
 		Parent = main,
+	}, { sidebarCorner })
+	Create("Frame", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0, 16, 1, 0),
+		Theme = { BackgroundColor3 = "Sidebar" },
+		Parent = sidebar,
 	})
+	window._corners = { mainCorner, outlineCorner, sidebarCorner }
 	Create("Frame", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
@@ -1849,13 +1871,15 @@ function RebornUI:CreateWindow(opts)
 		Parent = content,
 	})
 	window._pages = pages
+	local coverCorner = Corner(radius)
 	window._cover = Create("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ZIndex = 50,
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = pages,
-	})
+	}, { coverCorner })
+	table.insert(window._corners, coverCorner)
 
 	-- resize grip
 	local grip = Create("TextButton", {
@@ -2120,21 +2144,39 @@ end
 
 function Window:_animate(visible)
 	local holder = self._holder
+	local main = self._main
+	local fader = self._fader
+	self._animToken = self._animToken + 1
+	local token = self._animToken
+
+	-- fade through the CanvasGroup, then hand the window back to a normal Frame
+	if main.Parent ~= fader then
+		fader.GroupTransparency = 0
+		main.Parent = fader
+	end
+	fader.Visible = true
+
 	if visible then
 		holder.Visible = true
 		Tween(self._scale, { Scale = self._baseScale }, 0.4, Enum.EasingStyle.Quint)
-		Tween(self._main, { GroupTransparency = 0 }, 0.3)
+		Tween(fader, { GroupTransparency = 0 }, 0.3)
 		Tween(self._outline, { Transparency = 0 }, 0.3)
 		Tween(self._shadow, { ImageTransparency = Lib.ShadowTransparency }, 0.4)
+		task.delay(0.32, function()
+			if token == self._animToken and self.Visible and holder.Parent then
+				main.Parent = holder
+				fader.Visible = false
+			end
+		end)
 	else
 		Tween(self._scale, { Scale = self._baseScale * 0.94 }, 0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-		Tween(self._main, { GroupTransparency = 1 }, 0.2)
+		Tween(fader, { GroupTransparency = 1 }, 0.2)
 		Tween(self._outline, { Transparency = 1 }, 0.2)
 		Tween(self._shadow, { ImageTransparency = 1 }, 0.2)
 		self._tooltip.Visible = false
 		ClosePopup()
 		task.delay(0.22, function()
-			if not self.Visible and holder.Parent then
+			if token == self._animToken and not self.Visible and holder.Parent then
 				holder.Visible = false
 			end
 		end)
@@ -2547,13 +2589,15 @@ function Window:AddTab(a, b)
 		ClipsDescendants = true,
 		Parent = tab.Page,
 	})
+	local subCoverCorner = Corner(window._corners[1].CornerRadius.Offset)
 	tab.SubCover = Create("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ZIndex = 50,
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = tab.SubPages,
-	})
+	}, { subCoverCorner })
+	table.insert(window._corners, subCoverCorner)
 
 	Connect(window, button.MouseEnter, function()
 		tab._hover = true
