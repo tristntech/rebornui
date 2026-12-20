@@ -588,24 +588,53 @@ local function GradientButton(button, radius)
 	return fill
 end
 
--- A soft blurred glow: the shadow image tinted with the accent, centred on its parent.
--- Starts hidden; show it with ImageTransparency = GlowAmount(true).
-local function MakeGlow(parent, spread, zIndex)
-	return Create("ImageLabel", {
+-- A soft halo that follows its parent's rounded shape: a few rounded layers, each a
+-- little bigger and fainter. radius = the parent's corner radius (nil = pill / circle).
+-- Starts hidden; show it with SetHalo(halo, GlowAmount(true), time).
+local haloLayers = setmetatable({}, { __mode = "k" })
+local HALO_WEIGHTS = { 0.5, 0.32, 0.2, 0.11 }
+
+local function MakeHalo(parent, spread, zIndex, radius, themeKey, offsetY)
+	local holder = Create("Frame", {
 		Name = "Glow",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, spread * 2, 1, spread * 2),
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, offsetY or 0),
 		BackgroundTransparency = 1,
-		Image = Lib.ShadowImage,
-		ImageTransparency = 1,
-		ScaleType = Enum.ScaleType.Slice,
-		SliceCenter = Rect.new(49, 49, 450, 450),
-		SliceScale = math.clamp(spread / 49, 0.05, 1),
 		ZIndex = zIndex or 1,
-		Theme = { ImageColor3 = "Accent" },
 		Parent = parent,
 	})
+	local layers = {}
+	for index, weight in ipairs(HALO_WEIGHTS) do
+		local grow = spread * index / #HALO_WEIGHTS
+		local layer = Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, grow * 2, 1, grow * 2),
+			BackgroundTransparency = 1,
+			ZIndex = zIndex or 1,
+			Parent = holder,
+		}, { radius and Corner(radius + grow) or Round() })
+		if themeKey then
+			Bind(layer, "BackgroundColor3", themeKey)
+		else
+			layer.BackgroundColor3 = Color3.new(0, 0, 0)
+		end
+		table.insert(layers, { layer, weight })
+	end
+	haloLayers[holder] = layers
+	return holder
+end
+
+-- level works like a transparency: 1 = hidden, lower = stronger
+local function SetHalo(halo, level, time, style)
+	local strength = 1 - math.clamp(level, 0, 1)
+	for _, entry in ipairs(haloLayers[halo] or {}) do
+		Animate(entry[1], { BackgroundTransparency = 1 - strength * entry[2] }, time or 0, style)
+	end
+end
+
+local function MakeGlow(parent, spread, zIndex, radius)
+	return MakeHalo(parent, spread, zIndex, radius, "Accent")
 end
 
 local function GlowAmount(on, strength)
@@ -2770,7 +2799,6 @@ function RebornUI:CreateWindow(opts)
 		Visible = false,
 		Parent = tabScroll,
 	})
-	local tabGlow = MakeGlow(tabHighlight, 12, 1)
 	local tabPill = Create("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
@@ -2778,11 +2806,6 @@ function RebornUI:CreateWindow(opts)
 		Parent = tabHighlight,
 	}, { Corner(10) })
 	Stroke("Stroke", 1, 0.35).Parent = tabPill
-	local function renderTabGlow()
-		tabGlow.ImageTransparency = GlowAmount(true, 0.84)
-	end
-	renderTabGlow()
-	AddHook(window, renderTabGlow)
 	local tabHolder = Create("Frame", {
 		Position = UDim2.fromOffset(12, 6),
 		Size = UDim2.new(1, -24, 0, 0),
@@ -3119,10 +3142,10 @@ function RebornUI:CreateWindow(opts)
 	}, { Corner(9) })
 	local navStroke = Create("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = navRing })
 	Bind(navStroke, "Color", "Accent")
-	local navGlow = MakeGlow(navRing, 10, 0)
-	navGlow.ImageTransparency = GlowAmount(true, 0.84)
+	local navGlow = MakeGlow(navRing, 6, 0, 9)
+	SetHalo(navGlow, GlowAmount(true, 0.55))
 	AddHook(window, function()
-		navGlow.ImageTransparency = GlowAmount(true, 0.84)
+		SetHalo(navGlow, GlowAmount(true, 0.55))
 	end)
 	window._navRing = navRing
 
@@ -5035,6 +5058,15 @@ function Window:AddTab(a, b)
 	})
 	tab._button = button
 	-- the icon sits in a rounded tile that fills with the accent gradient when selected
+	local tileGlow = Create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundTransparency = 1,
+		ZIndex = 0,
+		Parent = button,
+	})
+	local tileHalo = MakeGlow(tileGlow, 6, 0, 8)
 	local tile = Create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
@@ -5090,6 +5122,7 @@ function Window:AddTab(a, b)
 		Animate(tile, { BackgroundColor3 = tileColor }, time)
 		Animate(tileFill, { BackgroundTransparency = selected and 0 or 1 }, time)
 		Animate(tileStroke, { Transparency = selected and 1 or 0.2 }, time)
+		SetHalo(tileHalo, GlowAmount(selected, 0.45), time)
 		setIconColor(iconColor, time)
 	end
 	-- keep the pill on the active tab when the list moves (headings added, window resized)
@@ -5934,7 +5967,7 @@ local function BuildToggle(section, idx, opts, checkbox)
 			BackgroundTransparency = 1,
 			Parent = row,
 		})
-		local glow = MakeGlow(slot, 8, 1)
+		local glow = MakeGlow(slot, 5, 1, 5)
 		local box = Create("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 2,
@@ -5972,7 +6005,7 @@ local function BuildToggle(section, idx, opts, checkbox)
 			Animate(box, { BackgroundColor3 = theme.Element }, time)
 			Animate(boxFill, { BackgroundTransparency = on and 0 or 1 }, time)
 			Animate(boxStroke, { Color = on and theme.Accent or theme.Stroke, Transparency = on and 1 or 0 }, time)
-			Animate(glow, { ImageTransparency = GlowAmount(on, 0.62) }, time)
+			SetHalo(glow, GlowAmount(on, 0.5), time)
 			Animate(short, { BackgroundColor3 = theme.Knob }, time)
 			Animate(long, { BackgroundColor3 = theme.Knob }, time)
 			Animate(checkScale, { Scale = on and 1 or 0 }, time == 0 and 0 or 0.25, Enum.EasingStyle.Back)
@@ -5985,7 +6018,7 @@ local function BuildToggle(section, idx, opts, checkbox)
 			LayoutOrder = 1000,
 			Parent = addons,
 		})
-		local glow = MakeGlow(slot, 9, 1)
+		local glow = MakeGlow(slot, 5, 1)
 		local track = Create("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 2,
@@ -6009,7 +6042,7 @@ local function BuildToggle(section, idx, opts, checkbox)
 			Animate(track, { BackgroundColor3 = theme.Element }, time)
 			Animate(trackFill, { BackgroundTransparency = on and 0 or 1 }, time)
 			Animate(trackStroke, { Color = on and theme.Accent or theme.Stroke, Transparency = on and 1 or 0 }, time)
-			Animate(glow, { ImageTransparency = GlowAmount(on, 0.55) }, time)
+			SetHalo(glow, GlowAmount(on, 0.45), time)
 			Animate(knob, { BackgroundColor3 = on and theme.Knob or theme.TextMuted }, time)
 			-- the knob springs across (Back easing overshoots a little, then settles)
 			local width = toggle._pressed and 15 or 12
@@ -7171,20 +7204,7 @@ function Section:AddButton(a, b)
 			BackgroundTransparency = 1,
 			Parent = holder,
 		})
-		local lift = Create("ImageLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 4),
-			Size = UDim2.new(1, 14, 1, 14),
-			BackgroundTransparency = 1,
-			Image = Lib.ShadowImage,
-			ImageColor3 = Color3.new(0, 0, 0),
-			ImageTransparency = 1,
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Rect.new(49, 49, 450, 450),
-			SliceScale = 0.16,
-			ZIndex = 1,
-			Parent = slot,
-		})
+		local lift = MakeHalo(slot, 5, 1, 8, nil, 3)
 		local instance = Create("TextButton", {
 			Size = UDim2.fromScale(1, 1),
 			Text = button.Text,
@@ -7250,7 +7270,7 @@ function Section:AddButton(a, b)
 				Tween(instance, { BackgroundColor3 = Lib.Theme.ElementHover }, 0.15)
 			end
 			Tween(instance, { Position = UDim2.fromOffset(0, -1) }, 0.18)
-			Tween(lift, { ImageTransparency = 0.8 }, 0.18)
+			SetHalo(lift, 0.7, 0.18)
 		end)
 		Connect(window, instance.MouseLeave, function()
 			if fill then
@@ -7260,19 +7280,19 @@ function Section:AddButton(a, b)
 			end
 			Tween(scale, { Scale = 1 }, 0.15)
 			Tween(instance, { Position = UDim2.fromOffset(0, 0) }, 0.2)
-			Tween(lift, { ImageTransparency = 1 }, 0.2)
+			SetHalo(lift, 1, 0.2)
 		end)
 		Connect(window, instance.MouseButton1Down, function()
 			if not button.Disabled then
 				Tween(scale, { Scale = 0.97 }, 0.08)
 				Tween(instance, { Position = UDim2.fromOffset(0, 1) }, 0.08)
-				Tween(lift, { ImageTransparency = 0.92 }, 0.08)
+				SetHalo(lift, 0.88, 0.08)
 			end
 		end)
 		Connect(window, instance.MouseButton1Up, function()
 			Tween(scale, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
 			Tween(instance, { Position = UDim2.fromOffset(0, -1) }, 0.3, Enum.EasingStyle.Back)
-			Tween(lift, { ImageTransparency = 0.8 }, 0.2)
+			SetHalo(lift, 0.7, 0.2)
 		end)
 		local function fire()
 			if button.Confirm then

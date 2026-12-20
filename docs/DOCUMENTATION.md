@@ -996,7 +996,7 @@ These are on by default. Turn each one off with its field (before creating the w
 | Effect | What it does | Off |
 | --- | --- | --- |
 | Accent gradients | Active toggles and checkboxes, slider and progress fills, primary buttons, segmented pickers, the selected tab tile and the "cheats" title use a two-tone gradient from `Accent` to `Accent2`. | `RebornUI:SetGradients(false)` (flat accent) |
-| Glow | A soft accent glow behind the selected tab, switched-on toggles and the keyboard focus ring. | `RebornUI:SetGlow(false)` |
+| Glow | A soft rounded accent halo that follows the shape of the selected tab's icon tile, switched-on toggles and checkboxes, and the keyboard focus ring. | `RebornUI:SetGlow(false)` |
 | Border shimmer | A faint accent light travels slowly around the window outline. | `RebornUI:SetAnimatedBorder(false)`, or `AnimatedBorder = false` per window |
 | Staggered pages | Groupboxes fade in one after another when you switch tab or sub-tab. | `RebornUI.StaggerAnimations = false` |
 | Uppercase headers | Small capital groupbox titles. | `RebornUI.UppercaseHeaders = false` (before creating groupboxes) |

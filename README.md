@@ -10,7 +10,7 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 
 ## Features
 
-- **Window**: a sidebar with icon tiles, a glowing highlight pill and section headings, which folds down to icons. A breadcrumb and page title, search (Ctrl+F), a folder button, a user card with the player's avatar, drag-to-move, a resize grip, a slow border shimmer and a fade + scale open animation.
+- **Window**: a sidebar with icon tiles (the selected one glows), a highlight pill and section headings, which folds down to icons. A breadcrumb and page title, search (Ctrl+F), a folder button, a user card with the player's avatar, drag-to-move, a resize grip, a slow border shimmer and a fade + scale open animation.
 - **Command palette** (Ctrl+K): search every tab and element in the window and jump straight to it.
 - **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions, a warning box and collapsible groupboxes. Groupboxes fade in one after another when a page opens.
 - **Elements**: Toggle (switch) and Checkbox with chained colour pickers and key pickers, Slider (value bubble, optional tick marks), floating Dropdown (single, multi with tags, searchable, player/team lists), Range slider (two handles), Segmented picker, Progress bar, Button (with sub buttons, double-click or dialog confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (floating card with presets, recent colours and a copy button, optional transparency), Input, Label, Paragraph, Divider, Image and a 3D character Viewport.
