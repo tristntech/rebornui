@@ -1,5 +1,5 @@
 --==============================================================================
--- RebornUI demo (v2)
+-- RebornUI demo (v2.1)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
@@ -29,6 +29,7 @@ local Window = RebornUI:CreateWindow({
 	ToggleKey = Enum.KeyCode.RightShift,
 	NotifySide = "Right",
 	Size = Vector2.new(740, 520),
+	LoadingScreen = { Duration = 1.4 }, -- short animated splash before the menu opens
 })
 
 --==============================================================================
@@ -288,6 +289,30 @@ for _, kind in ipairs({ "Info", "Success", "Warning", "Error" }) do
 		RebornUI:Notify({ Title = kind, Content = "This is a " .. string.lower(kind) .. " notification.", Type = kind, Duration = 4 })
 	end)
 end
+Notifications:AddButton({
+	Text = "With buttons",
+	Func = function()
+		RebornUI:Notify({
+			Title = "Friend request",
+			Content = "Builderman wants to join your party.",
+			Duration = 8,
+			Buttons = {
+				{ Text = "Accept", Callback = function()
+					RebornUI:Notify({ Title = "Accepted", Type = "Success", Duration = 2 })
+				end },
+				{ Text = "Ignore" },
+			},
+		})
+	end,
+}):AddButton({
+	Text = "Spam 8",
+	Tooltip = "Only 4 show at once; the rest fold into \"+N more\"",
+	Func = function()
+		for index = 1, 8 do
+			RebornUI:Notify({ Title = "Notification " .. index, Content = "Stacking test", Duration = 6 })
+		end
+	end,
+})
 
 --==============================================================================
 -- Obsidian-style  (shows that Obsidian-style scripts work too)
@@ -420,41 +445,123 @@ Tab2:AddToggle("Tab2Toggle", { Text = "Tab2 Toggle" })
 Tab2:AddLabel("Each tab of a tabbox has its own content.")
 
 --==============================================================================
--- Cloud (configs)
+-- Widgets (progress bars, range sliders, segmented pickers, images, dialogs)
 --==============================================================================
-local Cloud = Window:AddTab("Cloud", "cloud")
-local Configs = Cloud:AddLeftGroupbox("Configs", "save")
-local savedConfig = nil
-Configs:AddButton({
-	Text = "Save config (memory)",
-	Func = function()
-		savedConfig = RebornUI:ExportConfig()
-		RebornUI:Notify({ Title = "Config saved", Content = #savedConfig .. " bytes of JSON", Type = "Success", Duration = 3 })
+local Widgets = Window:AddTab("Widgets", "layout-grid")
+
+local Inputs = Widgets:AddLeftGroupbox("New inputs", "sliders-horizontal")
+Inputs:AddSegmented("Widgets_Mode", {
+	Text = "Aim mode",
+	Values = { "Legit", "Semi", "Rage" },
+	Default = "Legit",
+	Callback = function(value)
+		print("[demo] mode:", value)
 	end,
 })
-Configs:AddButton({
-	Text = "Load config (memory)",
-	Func = function()
-		if not savedConfig then
-			RebornUI:Notify({ Title = "Nothing saved yet", Type = "Warning", Duration = 3 })
-			return
-		end
-		RebornUI:LoadConfig(savedConfig)
-		RebornUI:Notify({ Title = "Config loaded", Type = "Success", Duration = 3 })
+Inputs:AddRangeSlider("Widgets_Distance", {
+	Text = "Target distance",
+	Min = 0,
+	Max = 1000,
+	Default = { 50, 400 },
+	Suffix = " studs",
+	MinGap = 25,
+	Callback = function(value)
+		print("[demo] distance:", value.Min, value.Max)
 	end,
 })
-Configs:AddButton({
-	Text = "Print config JSON",
+Inputs:AddRangeSlider("Widgets_FOVRange", {
+	Text = "FOV range",
+	Min = 30,
+	Max = 120,
+	Default = { 60, 90 },
+	Suffix = "°",
+})
+Inputs:AddLabel("Tip: right-click any toggle, slider or dropdown for Reset / Copy / Paste.", true)
+
+local Progress = Widgets:AddLeftGroupbox("Progress bars", "gauge")
+local farmBar = Progress:AddProgressBar("Widgets_Farm", { Text = "Autofarm", Default = 35 })
+local xpBar = Progress:AddProgressBar("Widgets_XP", { Text = "Level 12", Default = 1240, Max = 2000, Suffix = " xp", Color = "Success" })
+Progress:AddProgressBar({ Default = 70, Color = "Warning" })
+Progress:AddButton({
+	Text = "Fill up",
 	Func = function()
-		print(RebornUI:ExportConfig())
+		task.spawn(function()
+			farmBar:SetValue(0)
+			for value = 0, 100, 5 do
+				farmBar:SetValue(value)
+				task.wait(0.05)
+			end
+			RebornUI:Notify({ Title = "Done", Content = "Progress reached 100%.", Type = "Success", Duration = 2 })
+		end)
+	end,
+}):AddButton({
+	Text = "+150 xp",
+	Func = function()
+		xpBar:Increment(150)
 	end,
 })
 
+local Media = Widgets:AddRightGroupbox("Images", "image")
+Media:AddImage({
+	Image = "rbxthumb://type=AvatarHeadShot&id=" .. math.max(LocalPlayer.UserId, 1) .. "&w=420&h=420",
+	Height = 150,
+	ScaleType = "Fit",
+	Caption = "Any image id, rbxthumb:// link or Lucide icon name works.",
+})
+Media:AddImage({ Image = "trophy", Height = 90 })
+
+local Dialogs = Widgets:AddRightGroupbox("Dialogs", "message-square")
+Dialogs:AddButton({
+	Text = "Confirm dialog",
+	Func = function()
+		RebornUI:Confirm({
+			Title = "Teleport to spawn?",
+			Content = "You'll lose your current position.",
+			ConfirmText = "Teleport",
+			Callback = function(confirmed)
+				RebornUI:Notify({ Title = confirmed and "Confirmed" or "Cancelled", Duration = 2 })
+			end,
+		})
+	end,
+}):AddButton({
+	Text = "Custom dialog",
+	Func = function()
+		RebornUI:Dialog({
+			Title = "Pick a team",
+			Content = "Dialogs can have any number of buttons.",
+			Buttons = {
+				{ Text = "Red", Value = "Red" },
+				{ Text = "Blue", Value = "Blue", Style = "Primary" },
+			},
+			Callback = function(choice)
+				RebornUI:Notify({ Title = "Team", Content = tostring(choice or "none"), Duration = 2 })
+			end,
+		})
+	end,
+})
+Dialogs:AddButton({
+	Text = "Reset character",
+	Risky = true,
+	Confirm = { Title = "Reset character?", Content = "Your character will respawn.", ConfirmText = "Reset" },
+	Func = function()
+		local humanoid = getHumanoid()
+		if humanoid then
+			humanoid.Health = 0
+		end
+	end,
+})
+Dialogs:AddLabel("Keyboard: arrows move, Enter picks, Backspace goes back, PageUp/PageDown switch tabs. Gamepad: D-pad, A, B, L1/R1 (L3 opens the menu).", true)
+
+--==============================================================================
+-- Cloud (configs)
+--==============================================================================
+local Cloud = Window:AddTab("Cloud", "cloud")
 local CloudInfo = Cloud:AddRightGroupbox("About", "info")
 CloudInfo:AddParagraph({
-	Title = "Saving to disk",
-	Content = "Roblox LocalScripts can't write files. Store the JSON from <b>RebornUI:ExportConfig()</b> wherever you like (DataStore through a RemoteEvent, clipboard, ...) and pass it back to <b>RebornUI:LoadConfig(json)</b>.",
+	Title = "Where configs are saved",
+	Content = "LocalScripts can't write files, so by default configs last until you leave the game (they survive re-running the script). Pass <b>Storage = { List, Read, Write, Delete }</b> to <b>AddConfigManager</b> to save them somewhere else, such as a DataStore through a RemoteFunction.",
 })
+-- built last in the script (see the bottom) so autoload can see every element
 
 Window:SetFolderCallback(function()
 	Cloud:Select()
@@ -491,46 +598,41 @@ Menu:AddDropdown("DPIDropdown", {
 		Library:SetDPIScale(tonumber((string.gsub(value, "%%", ""))))
 	end,
 })
-Menu:AddButton({
-	Text = "Unload",
-	DoubleClick = true,
-	Func = function()
-		Library:Unload()
+Menu:AddToggle("ShowWatermark", {
+	Text = "Show watermark",
+	Default = true,
+	Callback = function(value)
+		Library:SetWatermarkVisibility(value)
 	end,
 })
-
-local ThemeBox = Settings:AddRightGroupbox("Theme", "palette")
-local accentPicker = ThemeBox:AddColorPicker("Theme_Accent", {
-	Text = "Accent colour",
-	Default = RebornUI.Theme.Accent,
-	Callback = function(color)
-		RebornUI:SetAccent(color)
+Menu:AddToggle("MenuNavigation", {
+	Text = "Keyboard / gamepad control",
+	Default = true,
+	Tooltip = "Arrow keys and the D-pad move through the menu",
+	Callback = function(value)
+		Library:SetNavigation(value)
 	end,
 })
-local presets = {
-	Blue = Color3.fromRGB(59, 130, 246),
-	Purple = Color3.fromRGB(139, 92, 246),
-	Pink = Color3.fromRGB(236, 72, 153),
-	Green = Color3.fromRGB(34, 197, 94),
-	Orange = Color3.fromRGB(249, 115, 22),
-}
-ThemeBox:AddDropdown("Theme_Preset", {
-	Text = "Accent preset",
-	Values = { "Blue", "Purple", "Pink", "Green", "Orange" },
-	Default = "Blue",
-	Callback = function(name)
-		if presets[name] then
-			accentPicker:SetValueRGB(presets[name])
-		end
-	end,
-})
-ThemeBox:AddCheckbox("Theme_Checkboxes", {
+Menu:AddCheckbox("Theme_Checkboxes", {
 	Text = "Prefer checkboxes",
 	Tooltip = "Sets RebornUI.ForceCheckbox for toggles created after this",
 	Callback = function(value)
 		RebornUI.ForceCheckbox = value
 	end,
 })
+Menu:AddButton({
+	Text = "Unload",
+	Risky = true,
+	Confirm = { Title = "Unload reborncheats?", Content = "The menu closes and every feature turns off.", ConfirmText = "Unload" },
+	Func = function()
+		Library:Unload()
+	end,
+})
+
+-- preset dropdown, colour pickers, corner radius and a reset button
+RebornUI:AddThemeSettings(Settings, { Side = "Right" })
+
+RebornUI:AddWatermark({ ShowFPS = true, ShowPing = true, ShowTime = true })
 
 Library:OnUnload(function()
 	Lighting.Brightness = original.Brightness
@@ -539,6 +641,9 @@ Library:OnUnload(function()
 	Lighting.GlobalShadows = original.GlobalShadows
 	print("[demo] Unloaded!")
 end)
+
+-- the config manager goes last so "Load on start" can restore every element above
+RebornUI:AddConfigManager(Cloud, { Side = "Left" })
 
 RebornUI:Notify({
 	Title = "reborncheats loaded",

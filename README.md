@@ -12,13 +12,18 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 
 - **Window**: sidebar tabs with icons and a sliding highlight, a page title, search (Ctrl+F) and a folder button. It also has a user card with the player's avatar, drag-to-move, a resize grip and a fade + scale open animation.
 - **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions and a warning box.
-- **Elements**: Toggle (switch) and Checkbox with chained colour pickers and key pickers, Slider, Dropdown (single, multi, searchable, player/team lists), Button (with sub buttons and double-click confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (with optional transparency), Input, Label, Paragraph, Divider and a 3D character Viewport.
-- **Notifications** in four styles, each with a progress bar, on the left or right.
+- **Elements**: Toggle (switch) and Checkbox with chained colour pickers and key pickers, Slider, Dropdown (single, multi, searchable, player/team lists), Range slider (two handles), Segmented picker, Progress bar, Button (with sub buttons, double-click or dialog confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (with optional transparency), Input, Label, Paragraph, Divider, Image and a 3D character Viewport.
+- **Notifications** in four styles, each with a progress bar, on the left or right. They can have buttons, and extra ones fold into a "+N more" pill.
+- **Dialogs**: confirm and custom dialogs over the window, plus a confirm option on buttons.
+- **Right-click menu** on elements: reset to default, copy / paste a value, add a keybind to a toggle.
+- **Keyboard and gamepad control**: arrow keys or the D-pad move through the menu, Enter / A uses an element, PageUp/PageDown or L1/R1 switch tabs.
+- **Loading screen**: an animated splash with a progress bar before the menu opens.
+- **Watermark**: a draggable bar with the title, FPS, ping and time.
 - **Keybind list** panel showing which binds are active.
 - **Tooltips**, disabled tooltips and "risky" (red) elements.
-- **Configs**: export every element with an id as JSON and load it back.
-- **Live theming**: `RebornUI:SetAccent(color)` or `RebornUI:SetTheme({...})` recolours everything with a tween.
-- **Icons**: 252 [Lucide](https://lucide.dev) icons by name (`"crosshair"`, `"eye"`, `"settings"`, ...) after a one-time upload.
+- **Configs**: export every element with an id as JSON and load it back, or add a whole config manager (save, load, delete, load on start, import / export) with one call.
+- **Live theming**: 7 built-in themes (Default, Midnight, Ocean, Rose, Emerald, Mono, Light), a ready-made theme settings groupbox, and `RebornUI:SetTheme({...})` recolours everything with a tween.
+- **Icons**: 252 [Lucide](https://lucide.dev) icons by name (`"crosshair"`, `"eye"`, `"settings"`, ...), ready to use.
 - **Mobile**: a floating toggle button on touch devices, and the window scales down to fit small screens.
 
 ## Quick start

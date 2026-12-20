@@ -1,4 +1,4 @@
-# RebornUI Documentation (v2)
+# RebornUI Documentation (v2.1)
 
 RebornUI (styled **reborn**<b>cheats</b>) is a UI library for Roblox, written in Luau. This page covers every public function, option and property.
 
@@ -30,9 +30,18 @@ Contents:
   - [Label](#label)
   - [Paragraph](#paragraph)
   - [Divider](#divider)
+  - [Progress bar](#progress-bar)
+  - [Range slider](#range-slider)
+  - [Segmented picker](#segmented-picker)
+  - [Image](#image)
   - [Viewport (3D preview)](#viewport-3d-preview)
   - [KeyBox](#keybox)
+- [Right-click menu](#right-click-menu)
 - [Notifications](#notifications)
+- [Dialogs](#dialogs)
+- [Loading screen](#loading-screen)
+- [Watermark](#watermark)
+- [Keyboard and gamepad control](#keyboard-and-gamepad-control)
 - [Keybind list](#keybind-list)
 - [Configs](#configs)
 - [Theming](#theming)
@@ -123,7 +132,7 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.0.0"`). |
+| `RebornUI.Version` | Library version (`"2.1.0"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
@@ -139,15 +148,28 @@ RebornUI
 | `RebornUI.ShadowTransparency` | Window shadow strength, `0.78` by default (1 = no shadow). Set it before `CreateWindow`. |
 | `RebornUI.FontFamily` | Font family used for new instances (Builder Sans). |
 | `RebornUI.Unloaded` | `true` after `Unload()`. |
+| `RebornUI.Navigation` | `true` (default) = arrow keys and the gamepad can drive the menu. Change it with `SetNavigation`. |
+| `RebornUI.ContextMenus` | `true` (default) = right-clicking an element opens its [menu](#right-click-menu). |
+| `RebornUI.MaxNotifications` | How many notifications show at once before the rest fold into "+N more" (4). |
+| `RebornUI.Themes` / `RebornUI.ThemeOrder` / `RebornUI.ThemeName` | Built-in themes, their order, and the one last applied. See [Theming](#theming). |
+| `RebornUI.Watermark` | The current watermark, or `nil`. |
 | `RebornUI:CreateWindow(options)` | Creates a window. See [Window](#window). |
 | `RebornUI:Notify(options)` / `RebornUI:Notify(text, seconds)` | Shows a notification on the newest window. |
 | `RebornUI:SetNotifySide("Left" \| "Right")` | Moves notifications. |
 | `RebornUI:SetDPIScale(percent)` | Scales every window, `100` = normal. |
 | `RebornUI:SetTheme(table)` | Changes theme colours with a tween. |
 | `RebornUI:SetAccent(Color3)` | Shortcut for `SetTheme({ Accent = color })`. |
+| `RebornUI:ApplyTheme(name)` | Applies a built-in or registered theme. |
+| `RebornUI:RegisterTheme(name, table)` / `GetThemes()` | Adds your own theme / lists theme names. |
+| `RebornUI:AddThemeSettings(tabOrGroupbox, options)` | A ready-made theme groupbox. See [Theming](#theming). |
+| `RebornUI:AddConfigManager(tabOrGroupbox, options)` | A ready-made config groupbox. See [Configs](#configs). |
+| `RebornUI:AddWatermark(options)` / `SetWatermark(text)` / `SetWatermarkVisibility(bool)` | See [Watermark](#watermark). |
+| `RebornUI:CreateLoader(options)` | See [Loading screen](#loading-screen). |
+| `RebornUI:Dialog(options)` / `RebornUI:Confirm(options)` | See [Dialogs](#dialogs). |
+| `RebornUI:SetNavigation(bool)` | Turns keyboard and gamepad control on or off. |
 | `RebornUI:GetFlag(idx)` / `RebornUI:SetFlag(idx, value)` | Read or set an element by index. |
 | `RebornUI:GetConfig()` / `ExportConfig()` / `LoadConfig(data)` | See [Configs](#configs). |
-| `RebornUI:AddDraggableLabel(text)` | A small draggable label (watermark). Returns `{ SetText, SetVisible }`. |
+| `RebornUI:AddDraggableLabel(text)` | A small draggable text label. Returns `{ SetText, SetVisible }`. For a styled one with FPS and ping, use [`AddWatermark`](#watermark). |
 | `RebornUI:OnUnload(fn)` | Runs `fn` when the library unloads. |
 | `RebornUI:Unload()` / `RebornUI:Destroy()` | Destroys every window, disconnects everything and runs the unload callbacks. |
 | `RebornUI:GetIcon(name)` | See [Icons](#icons). |
@@ -181,6 +203,9 @@ local Window = RebornUI:CreateWindow({
 	Scale = nil,               -- nil = fit the screen
 	DisplayOrder = 50,
 	GuiName = "RebornUI",
+	LoadingScreen = nil,       -- true or { Duration, Steps, Subtitle } = splash first (see Loading screen)
+	Navigation = true,         -- false = no keyboard / gamepad control for this window
+	GamepadToggleKey = Enum.KeyCode.ButtonL3, -- false = no gamepad button
 })
 ```
 
@@ -201,6 +226,8 @@ If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>.
 | `Window:SetCornerRadius(px)` | Changes the corner radius. |
 | `Window:SetAlwaysOnTop(bool)` | Puts the GUI above other GUIs. |
 | `Window:Notify(options)` | Same as `RebornUI:Notify` for this window. |
+| `Window:Dialog(options)` / `Window:Confirm(options)` | A dialog on this window. See [Dialogs](#dialogs). |
+| `Window.Loader` | The loading screen while it is showing (only with `LoadingScreen`). |
 | `Window:Destroy()` / `Window:Unload()` | Removes this window only. |
 
 Controls: drag the top bar or the logo area to move, drag the grip in the bottom-right corner to resize, **Ctrl+F** focuses the search box. Search filters the groupboxes and elements of the open tab.
@@ -304,6 +331,8 @@ Every element is also returned by its `Add...` call, so you can keep it in a loc
 Common options: `Callback` (also `Func`), `Default`, `Tooltip`, `DisabledTooltip` (shown while disabled), `Disabled`, `Visible`, `Risky` (label drawn in red).
 
 Callbacks run in their own thread, and errors are printed with `warn` instead of breaking the UI.
+
+Every element that has a value (toggles, sliders, range sliders, dropdowns, segmented pickers, inputs, colour pickers and key pickers) also takes `ContextMenu = false` to turn off its [right-click menu](#right-click-menu).
 
 ### Toggle and Checkbox
 
@@ -429,6 +458,7 @@ local Button = Box:AddButton({
 	Text = "Teleport",
 	Func = function() end,     -- alias: Callback
 	DoubleClick = false,       -- true = needs a second click ("Are you sure?")
+	Confirm = nil,             -- true or { Title, Content, ConfirmText, CancelText, Risky } = confirm dialog first
 	Style = "Primary",         -- accent-filled button (optional)
 	Tooltip = "...",
 	Risky = false,
@@ -440,7 +470,9 @@ Box:AddButton("Unload", function() RebornUI:Unload() end)   -- short form
 Button:AddButton({ Text = "Sub button", Func = function() end })   -- sits next to it
 ```
 
-`Button:AddButton(...)` returns the new sub button. `:Fire()` runs the callback in code.
+`Button:AddButton(...)` returns the new sub button. `:Fire()` runs the callback in code (it skips the confirm dialog).
+
+With `Confirm`, clicking shows a [confirm dialog](#dialogs) and runs `Func` only if the player confirms. A `Risky` button gets a red confirm button.
 
 ### Input / Textbox
 
@@ -487,6 +519,84 @@ Box:AddDivider()
 Box:AddDivider("Optional text")
 ```
 
+### Progress bar
+
+```lua
+local Bar = Box:AddProgressBar("Farm", {
+	Text = "Autofarm",         -- leave out for a bar with no title row
+	Default = 0,
+	Max = 100,
+	Suffix = nil,              -- nil = show a percentage; " xp" = show "1240 xp"
+	ShowValue = true,
+	Color = "Accent",          -- any theme key or a Color3
+	Animated = true,           -- light sweep across the fill
+	FormatDisplayValue = function(bar, value, max) return value .. "/" .. max end,
+	Callback = function(value) end,
+})
+Bar:SetValue(40)
+Bar:Increment(5)
+Bar:SetMax(200)
+Bar:SetColor("Success")
+```
+
+Progress bars aren't saved in configs.
+
+### Range slider
+
+A slider with two handles that picks a minimum and a maximum.
+
+```lua
+Box:AddRangeSlider("Distance", {
+	Text = "Target distance",
+	Min = 0,
+	Max = 1000,
+	Default = { 50, 400 },     -- or { Min = 50, Max = 400 }
+	Rounding = 0,              -- or Increment = 5
+	MinGap = 25,               -- smallest allowed distance between the handles
+	Prefix = "",
+	Suffix = " studs",
+	Compact = false,
+	FormatDisplayValue = function(slider, low, high) return low .. " to " .. high end,
+	Callback = function(value) print(value.Min, value.Max) end,
+})
+```
+
+- `.Value` is `{ Min = number, Max = number }`.
+- Drag anywhere on the bar: the nearer handle moves.
+- `:SetValue({ 10, 90 })`, `:SetMin(n)`, `:SetMax(n)`.
+
+### Segmented picker
+
+A row of buttons where one is selected. Quicker than a dropdown when there are only a few choices.
+
+```lua
+Box:AddSegmented("Mode", {
+	Text = "Aim mode",         -- leave out for just the buttons
+	Values = { "Legit", "Semi", "Rage" },
+	Default = "Legit",         -- or an index (1)
+	Callback = function(value) end,
+})
+```
+
+`.Value` is the selected string. `:SetValue("Rage")` or `:SetValue(3)`, `:SetValues(list)`.
+
+### Image
+
+```lua
+Box:AddImage({
+	Image = 1234567890,        -- id, "rbxassetid://...", "rbxthumb://..." or a Lucide icon name
+	Height = 140,
+	ScaleType = "Fit",         -- "Fit", "Crop", "Stretch" or an Enum.ScaleType
+	Title = nil,               -- text above the image
+	Caption = nil,             -- small text below it
+	Color = nil,               -- tint (icons use the accent colour by default)
+	Transparency = 0,
+	Background = true,         -- false = no box behind the image
+})
+```
+
+`:SetImage(source)`, `:SetHeight(px)`, `:SetColor(Color3)`, `:SetTransparency(n)`, `:SetCaption(text)`.
+
 ### Viewport (3D preview)
 
 ```lua
@@ -518,6 +628,18 @@ An input with a **Submit** button. Options form: `AddKeyBox({ Text, Placeholder,
 
 ---
 
+## Right-click menu
+
+Right-click (or long-press on touch) a toggle, slider, range slider, dropdown, segmented picker, input, colour picker or key picker:
+
+- **Reset to default** sets it back to its `Default`.
+- **Copy value** / **Paste value** copies a value to another element of the same kind. Paste only shows up when the copied value fits.
+- **Add keybind** / **Change keybind** / **Clear keybind** (toggles only) binds a key to the toggle from inside the menu. If the toggle has an index, the new key picker is `Options["<idx>_Keybind"]` and is saved in configs.
+
+Turn it off for one element with `ContextMenu = false`, or everywhere with `RebornUI.ContextMenus = false`.
+
+---
+
 ## Notifications
 
 ```lua
@@ -531,6 +653,139 @@ RebornUI:Notify("Short message", 3)
 ```
 
 Click a notification to close it early. The call returns `{ Close = fn }`.
+
+More options:
+
+```lua
+RebornUI:Notify({
+	Title = "Friend request",
+	Content = "Builderman wants to join your party.",
+	Duration = 8,
+	Persist = false,           -- true (or Duration = 0) = stays until closed
+	Buttons = {
+		{ Text = "Accept", Callback = function() end },   -- first button is filled by default
+		{ Text = "Ignore", KeepOpen = false },             -- Style = "Primary" fills it
+	},
+})
+```
+
+- Clicking a button runs its `Callback`, then closes the notification (unless `KeepOpen = true`).
+- Only `RebornUI.MaxNotifications` (4) show at once. Older ones fold into a **+N more** pill above the stack. Click it to show them all, or press **Clear all**.
+
+---
+
+## Dialogs
+
+A centred box over the window that dims everything behind it.
+
+```lua
+RebornUI:Confirm({
+	Title = "Unload the script?",
+	Content = "Every feature turns off.",     -- rich text works
+	ConfirmText = "Unload",                    -- default "Confirm"
+	CancelText = "Cancel",
+	Risky = true,                              -- red confirm button and warning icon
+	Callback = function(confirmed) end,        -- true or false
+})
+
+RebornUI:Dialog({
+	Title = "Pick a team",
+	Content = "Any number of buttons.",
+	Type = "Info",             -- "Info" | "Success" | "Warning" | "Error" (sets the icon colour)
+	Icon = "users",            -- any Lucide icon name
+	Width = 360,
+	Dismissible = true,        -- false = clicking outside or pressing B doesn't close it
+	Buttons = {
+		{ Text = "Red", Value = "Red" },
+		{ Text = "Blue", Value = "Blue", Style = "Primary" },   -- "Primary" | "Danger" | nil
+	},
+	Callback = function(value) end,            -- the button's Value (or its Text); nil if dismissed
+})
+```
+
+Both return `{ Close = fn }`. `Window:Dialog` and `Window:Confirm` do the same on a specific window. Buttons can also confirm first: see `Confirm` under [Button](#button).
+
+---
+
+## Loading screen
+
+The quickest way is the `LoadingScreen` window option. The window opens once the bar is full:
+
+```lua
+local Window = RebornUI:CreateWindow({
+	Title = "reborn",
+	TitleAccent = "cheats",
+	LoadingScreen = {
+		Duration = 1.6,                        -- seconds
+		Steps = { "Loading interface", "Loading icons", "Applying settings", "Ready" },
+		Subtitle = "Loading, please wait",
+		Dim = 0.5,                             -- backdrop darkness, 1 = none
+	},
+})
+```
+
+`LoadingScreen = true` uses the defaults. To drive it yourself, make the loader first:
+
+```lua
+local Loader = RebornUI:CreateLoader({ Title = "reborn", TitleAccent = "cheats", Subtitle = "Getting things ready" })
+Loader:SetProgress(0.3, "Fetching data")
+-- ... your loading code ...
+Loader:SetProgress(0.8, "Building menu")
+Loader:Finish(function()
+	-- runs after the loader fades out
+end)
+```
+
+Also `Loader:SetStatus(text)`, `Loader:SetSubtitle(text)`, `Loader:Run(steps, duration, callback)` and `Loader:Destroy()`.
+
+---
+
+## Watermark
+
+A small bar that stays on screen while the menu is closed. It shows the title, FPS, ping and the time. Drag it to move it.
+
+```lua
+local Watermark = RebornUI:AddWatermark({
+	Title = "reborn",          -- defaults to the window title
+	TitleAccent = "cheats",
+	ShowFPS = true,
+	ShowPing = true,
+	ShowTime = true,
+	ShowUser = false,
+	Position = UDim2.fromOffset(18, 18),
+	Draggable = true,
+})
+Watermark:SetVisible(false)
+Watermark:SetText("custom text")   -- replaces the automatic text; SetText(nil) brings it back
+Watermark:SetTitle("my", "hub")
+Watermark:Destroy()
+```
+
+Obsidian-style calls work too: `RebornUI:SetWatermarkVisibility(true)` and `RebornUI:SetWatermark("text")`.
+
+---
+
+## Keyboard and gamepad control
+
+While the menu is open:
+
+| Keyboard | Gamepad | Does |
+| --- | --- | --- |
+| Up / Down | D-pad up / down | Move between elements (starts navigation) |
+| Left / Right (Shift = bigger steps) | D-pad left / right | Change sliders, dropdowns and segmented pickers |
+| Enter | A | Flip a toggle, press a button, open a dropdown or colour picker, focus an input, listen for a key |
+| Backspace | B | Close an open dropdown, then leave navigation (B again closes the menu) |
+| PageUp / PageDown | L1 / R1 | Previous / next tab |
+| Shift + PageUp / PageDown | L2 / R2 | Previous / next sub-tab |
+| | L3 | Open or close the menu (`GamepadToggleKey`) |
+
+- A ring in the accent colour shows the focused element, and the page scrolls to keep it visible.
+- In an open dropdown, Up/Down moves through the list and Enter picks.
+- On a range slider, Enter switches handles.
+- Dialogs work the same way: Left/Right picks a button, Enter presses it.
+- Moving the mouse leaves navigation.
+- While the menu is open, Up/Down, PageUp/PageDown and the gamepad buttons above don't reach the game: arrow keys won't walk and A won't jump. Left, Right, Enter and Backspace still reach the game until navigation starts.
+- Turn it off with `RebornUI:SetNavigation(false)`, or per window with `Navigation = false`.
 
 ---
 
@@ -555,9 +810,47 @@ local data = RebornUI:GetConfig()      -- the same as a table
 RebornUI:LoadConfig(json)              -- or a table; returns true or false, "error"
 ```
 
-Colours are stored as hex (plus transparency), keys as their name and mode, and multi-dropdowns as sets.
+Colours are stored as hex (plus transparency), keys as their name and mode, multi-dropdowns as sets and range sliders as `{ Min, Max }`.
 
-LocalScripts can't write files, so store the JSON yourself (for example in a DataStore through a RemoteEvent) and pass it back to `LoadConfig`.
+### Config manager
+
+One call builds a whole config groupbox:
+
+```lua
+local Configs = RebornUI:AddConfigManager(Tabs.Settings, {   -- a tab, sub-tab or groupbox
+	Name = "Configs",
+	Side = "Left",
+	AutoLoad = true,          -- load the "Load on start" config when the script runs
+	Storage = nil,            -- nil = memory (see below)
+})
+```
+
+It has:
+
+- A name box with **Create** and **Overwrite**, and a list of saved configs with **Load** and **Delete**. Overwrite and Delete ask first.
+- **Load on start**, which loads the selected config automatically next time. Press it again to turn it off.
+- **Export** and **Import** under "Share". Export puts the config text in the box so the player can copy it with Ctrl+A, Ctrl+C. Import loads whatever is pasted there.
+
+Call it **after** you create your elements, so the autoload can find all of them.
+
+The returned object has `:Save(name, overwrite)`, `:Load(name)`, `:Delete(name)`, `:List()`, `:Refresh()`, `:SetAutoload(name or nil)` and `:LoadAutoload()`.
+
+**Where configs are stored.** LocalScripts can't write files. By default configs live in `shared`, so they survive re-running the script but are lost when the player leaves. To keep them, pass a `Storage` table with four functions (they may yield):
+
+```lua
+-- example: a DataStore behind a RemoteFunction (the server Script is yours to write)
+local Remote = game.ReplicatedStorage:WaitForChild("ConfigRemote")
+RebornUI:AddConfigManager(Tabs.Settings, {
+	Storage = {
+		List = function() return Remote:InvokeServer("List") end,              -- { "name", ... }
+		Read = function(name) return Remote:InvokeServer("Read", name) end,    -- string or nil
+		Write = function(name, data) Remote:InvokeServer("Write", name, data) end,
+		Delete = function(name) Remote:InvokeServer("Delete", name) end,
+	},
+})
+```
+
+The manager stores the autoload choice under the reserved name `.autoload`. `List` may return it; names starting with a dot are hidden.
 
 ---
 
@@ -586,6 +879,34 @@ RebornUI:SetTheme({
 
 Every element recolours with a short tween.
 
+### Built-in themes
+
+`Default`, `Midnight`, `Ocean`, `Rose`, `Emerald`, `Mono` and `Light`.
+
+```lua
+RebornUI:ApplyTheme("Midnight")
+print(RebornUI.ThemeName)        -- "Midnight"
+print(RebornUI:GetThemes())      -- { "Default", "Midnight", ... }
+
+RebornUI:RegisterTheme("Sunset", {   -- keys you leave out come from Default
+	Accent = Color3.fromRGB(251, 146, 60),
+	Background = Color3.fromRGB(20, 12, 10),
+})
+```
+
+### Theme settings in one call
+
+```lua
+RebornUI:AddThemeSettings(Tabs.Settings, {   -- a tab, sub-tab or groupbox
+	Name = "Theme",
+	Side = "Right",
+	FlagPrefix = "Reborn_Theme_",            -- indexes of the elements it creates
+	Keys = { { "Accent", "Accent colour" }, { "Background", "Background" } }, -- which colours get pickers
+})
+```
+
+It adds a theme dropdown, colour pickers (accent, background, groupboxes, elements and text by default), a corner radius slider and a **Reset theme** button. Its elements have indexes, so the theme is saved in configs. The preset loads first, then your custom colours on top.
+
 ---
 
 ## Coming from Obsidian
@@ -605,9 +926,9 @@ LeftGroupBox:AddToggle("MyToggle", { Text = "This is a toggle", Default = true }
 Toggles.MyToggle:OnChanged(function() print(Toggles.MyToggle.Value) end)
 ```
 
-Supported: `CreateWindow`, `AddTab`, `AddKeyTab`, `AddLeftGroupbox`/`AddRightGroupbox`/`AddGroupbox`, `AddLeftTabbox`/`AddRightTabbox`, `UpdateWarningBox`, `AddToggle`, `AddCheckbox`, `AddButton` (with sub buttons and `DoubleClick`), `AddLabel` (with pickers), `AddDivider`, `AddSlider`, `AddInput`, `AddDropdown` (`Multi`, `Searchable`, `SpecialType`, `DisabledValues`, `FormatDisplayValue`, `AllowNull`), `AddColorPicker`, `AddKeyPicker`, `Toggles`/`Options`, `OnChanged`, `OnClick`, `GetState`, `SetValue`, `SetValueRGB`, `Notify`, `OnUnload`/`Unload`, `SetNotifySide`, `SetDPIScale`, `KeybindFrame`, `KeybindMenu:SetVisibilityControl`, `ToggleKeybind`, `ForceCheckbox`, `AddDraggableLabel`, `SetCornerRadius`.
+Supported: `CreateWindow`, `AddTab`, `AddKeyTab`, `AddLeftGroupbox`/`AddRightGroupbox`/`AddGroupbox`, `AddLeftTabbox`/`AddRightTabbox`, `UpdateWarningBox`, `AddToggle`, `AddCheckbox`, `AddButton` (with sub buttons and `DoubleClick`), `AddLabel` (with pickers), `AddDivider`, `AddSlider`, `AddInput`, `AddDropdown` (`Multi`, `Searchable`, `SpecialType`, `DisabledValues`, `FormatDisplayValue`, `AllowNull`), `AddColorPicker`, `AddKeyPicker`, `Toggles`/`Options`, `OnChanged`, `OnClick`, `GetState`, `SetValue`, `SetValueRGB`, `Notify`, `OnUnload`/`Unload`, `SetNotifySide`, `SetDPIScale`, `KeybindFrame`, `KeybindMenu:SetVisibilityControl`, `ToggleKeybind`, `ForceCheckbox`, `AddDraggableLabel`, `SetCornerRadius`, `SetWatermark`, `SetWatermarkVisibility`.
 
-Not included: the `SaveManager` and `ThemeManager` add-ons (use `ExportConfig`/`LoadConfig` and `SetTheme`), the custom cursor and video/image elements.
+Instead of the `SaveManager` and `ThemeManager` add-ons, use `RebornUI:AddConfigManager(tab)` and `RebornUI:AddThemeSettings(tab)`. Not included: the custom cursor and the video element. Images are supported through `AddImage`.
 
 ---
 
@@ -618,3 +939,4 @@ Not included: the `SaveManager` and `ThemeManager` add-ons (use `ExportConfig`/`
 - Everything is cleaned up by `RebornUI:Unload()`; the demo also resets the lighting through `OnUnload`.
 - Values set with `SetValue` fire callbacks just like user input. Pass `true` as the second argument where supported to skip them.
 - Changing `RebornUI.ForceCheckbox` affects toggles created afterwards.
+- `RebornUI:Unload()` also removes the watermark and any open dialog.
