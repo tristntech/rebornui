@@ -4,16 +4,17 @@
 
 ---
 
-RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-column groupboxes. It has rounded corners, smooth tweens and one accent colour that you can change while the game is running. It runs from a plain **LocalScript**.
+RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-column groupboxes. It has rounded corners, smooth tweens, two-tone accent gradients with a soft glow, and an accent colour that you can change while the game is running. It runs from a plain **LocalScript**.
 
 You can write menus in its own style or in the **Obsidian / Linoria style** (`AddLeftGroupbox`, `AddToggle("Idx", {...})`, `Toggles`/`Options`, `:OnChanged`), so most Obsidian scripts work as they are.
 
 ## Features
 
-- **Window**: sidebar tabs with icons and a sliding highlight, a page title, search (Ctrl+F) and a folder button. It also has a user card with the player's avatar, drag-to-move, a resize grip and a fade + scale open animation.
-- **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions and a warning box.
-- **Elements**: Toggle (switch) and Checkbox with chained colour pickers and key pickers, Slider, Dropdown (single, multi, searchable, player/team lists), Range slider (two handles), Segmented picker, Progress bar, Button (with sub buttons, double-click or dialog confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (with optional transparency), Input, Label, Paragraph, Divider, Image and a 3D character Viewport.
-- **Notifications** in four styles, each with a progress bar, on the left or right. They can have buttons, and extra ones fold into a "+N more" pill.
+- **Window**: a sidebar with icon tiles, a glowing highlight pill and section headings, which folds down to icons. A breadcrumb and page title, search (Ctrl+F), a folder button, a user card with the player's avatar, drag-to-move, a resize grip, a slow border shimmer and a fade + scale open animation.
+- **Command palette** (Ctrl+K): search every tab and element in the window and jump straight to it.
+- **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions, a warning box and collapsible groupboxes. Groupboxes fade in one after another when a page opens.
+- **Elements**: Toggle (switch) and Checkbox with chained colour pickers and key pickers, Slider (value bubble, optional tick marks), floating Dropdown (single, multi with tags, searchable, player/team lists), Range slider (two handles), Segmented picker, Progress bar, Button (with sub buttons, double-click or dialog confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (floating card with presets, recent colours and a copy button, optional transparency), Input, Label, Paragraph, Divider, Image and a 3D character Viewport.
+- **Notifications** in four styles, each with an icon and a timer line, on the left or right. They can have buttons, and extra ones stack behind the oldest card with a "+N more" pill.
 - **Dialogs**: confirm and custom dialogs over the window, plus a confirm option on buttons.
 - **Right-click menu** on elements: reset to default, copy / paste a value, add a keybind to a toggle.
 - **Keyboard and gamepad control**: arrow keys or the D-pad move through the menu, Enter / A uses an element, PageUp/PageDown or L1/R1 switch tabs.
@@ -22,7 +23,7 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 - **Keybind list** panel showing which binds are active.
 - **Tooltips**, disabled tooltips and "risky" (red) elements.
 - **Configs**: export every element with an id as JSON and load it back, or add a whole config manager (save, load, delete, load on start, import / export) with one call.
-- **Live theming**: 7 built-in themes (Default, Midnight, Ocean, Rose, Emerald, Mono, Light), a ready-made theme settings groupbox, and `RebornUI:SetTheme({...})` recolours everything with a tween.
+- **Live theming**: 8 built-in themes (Default, Luxe black and gold, Midnight, Ocean, Rose, Emerald, Mono, Light), a ready-made theme settings groupbox, and `RebornUI:SetTheme({...})` recolours everything with a tween. Gradients, glow and the border shimmer can each be turned off.
 - **Icons**: 252 [Lucide](https://lucide.dev) icons by name (`"crosshair"`, `"eye"`, `"settings"`, ...), ready to use.
 - **Mobile**: a floating toggle button on touch devices, and the window scales down to fit small screens.
 

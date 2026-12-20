@@ -1,5 +1,5 @@
 --==============================================================================
--- RebornUI demo (v2.1)
+-- RebornUI demo (v2.2)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
@@ -35,7 +35,8 @@ local Window = RebornUI:CreateWindow({
 --==============================================================================
 -- Combat  (sub-tabs + two columns, like the reference menu)
 --==============================================================================
-local Combat = Window:AddTab("Combat", "crosshair")
+-- Section = "..." starts a small heading in the sidebar
+local Combat = Window:AddTab({ Name = "Combat", Icon = "crosshair", Section = "Main" })
 local CombatMain = Combat:AddSubTab("Combat", "swords")
 local AimAssist = Combat:AddSubTab("Aim Assist", "target")
 local Autofarm = Combat:AddSubTab("Autofarm", "bot")
@@ -108,7 +109,7 @@ Farm:AddDropdown("Farm_Player", { Text = "Follow Player", SpecialType = "Player"
 --==============================================================================
 -- Character  (these actually work)
 --==============================================================================
-local Character = Window:AddTab("Character", "person-standing")
+local Character = Window:AddTab({ Name = "Character", Icon = "person-standing", Section = "Main" })
 
 local Movement = Character:AddLeftGroupbox("Movement", "footprints")
 Movement:AddToggle("Char_SpeedEnabled", {
@@ -189,7 +190,7 @@ end)
 --==============================================================================
 -- Visuals
 --==============================================================================
-local Visuals = Window:AddTab("Visuals", "eye")
+local Visuals = Window:AddTab({ Name = "Visuals", Icon = "eye", Section = "Main" })
 local VisualsMain = Visuals:AddSubTab("World", "sun")
 local ESP = Visuals:AddSubTab("ESP", "scan")
 local HitEffects = Visuals:AddSubTab("Hit Effects", "sparkles")
@@ -268,7 +269,7 @@ Hits:AddDropdown("Hit_Sound", { Text = "Hit Sound", Values = { "None", "Bell", "
 --==============================================================================
 -- Chat
 --==============================================================================
-local Chat = Window:AddTab("Chat", "message-circle")
+local Chat = Window:AddTab({ Name = "Chat", Icon = "message-circle", Section = "Misc" })
 local ChatBox = Chat:AddLeftGroupbox("Message Preview", "message-square")
 ChatBox:AddInput("Chat_Message", { Text = "Message", Placeholder = "Type something...", Default = "" })
 ChatBox:AddButton({
@@ -318,7 +319,7 @@ Notifications:AddButton({
 -- Obsidian-style  (shows that Obsidian-style scripts work too)
 --==============================================================================
 local Library = RebornUI -- the same object; Obsidian scripts call it `Library`
-local Extra = Window:AddTab("Extras", "boxes")
+local Extra = Window:AddTab({ Name = "Extras", Icon = "boxes", Section = "Misc" })
 
 Extra:UpdateWarningBox({
 	Visible = true,
@@ -447,7 +448,7 @@ Tab2:AddLabel("Each tab of a tabbox has its own content.")
 --==============================================================================
 -- Widgets (progress bars, range sliders, segmented pickers, images, dialogs)
 --==============================================================================
-local Widgets = Window:AddTab("Widgets", "layout-grid")
+local Widgets = Window:AddTab({ Name = "Widgets", Icon = "layout-grid", Section = "Misc" })
 
 local Inputs = Widgets:AddLeftGroupbox("New inputs", "sliders-horizontal")
 Inputs:AddSegmented("Widgets_Mode", {
@@ -476,6 +477,13 @@ Inputs:AddRangeSlider("Widgets_FOVRange", {
 	Default = { 60, 90 },
 	Suffix = "°",
 })
+Inputs:AddSlider("Widgets_Steps", {
+	Text = "Smoothness",
+	Min = 0,
+	Max = 10,
+	Default = 4,
+	Ticks = true, -- a dot for every step; drag to see the value bubble
+})
 Inputs:AddLabel("Tip: right-click any toggle, slider or dropdown for Reset / Copy / Paste.", true)
 
 local Progress = Widgets:AddLeftGroupbox("Progress bars", "gauge")
@@ -500,6 +508,11 @@ Progress:AddButton({
 		xpBar:Increment(150)
 	end,
 })
+
+-- click the header of a Collapsible groupbox to fold it
+local Folding = Widgets:AddRightGroupbox({ Name = "Collapsible", Icon = "layers", Collapsible = true })
+Folding:AddLabel("Click this groupbox's header to fold it away.", true)
+Folding:AddToggle("Widgets_Folded", { Text = "Something inside", Default = true })
 
 local Media = Widgets:AddRightGroupbox("Images", "image")
 Media:AddImage({
@@ -555,7 +568,7 @@ Dialogs:AddLabel("Keyboard: arrows move, Enter picks, Backspace goes back, PageU
 --==============================================================================
 -- Cloud (configs)
 --==============================================================================
-local Cloud = Window:AddTab("Cloud", "cloud")
+local Cloud = Window:AddTab({ Name = "Cloud", Icon = "cloud", Section = "Menu" })
 local CloudInfo = Cloud:AddRightGroupbox("About", "info")
 CloudInfo:AddParagraph({
 	Title = "Where configs are saved",
@@ -570,7 +583,7 @@ end)
 --==============================================================================
 -- Settings
 --==============================================================================
-local Settings = Window:AddTab("Settings", "settings")
+local Settings = Window:AddTab({ Name = "Settings", Icon = "settings", Section = "Menu" })
 local Menu = Settings:AddLeftGroupbox("Menu", "wrench")
 Menu:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
 Library.ToggleKeybind = Options.MenuKeybind
@@ -629,6 +642,40 @@ Menu:AddButton({
 	end,
 })
 
+local Look = Settings:AddLeftGroupbox("Look", "sparkles")
+Look:AddToggle("Look_Gradients", {
+	Text = "Accent gradients",
+	Default = true,
+	Callback = function(value)
+		Library:SetGradients(value)
+	end,
+})
+Look:AddToggle("Look_Glow", {
+	Text = "Accent glow",
+	Default = true,
+	Callback = function(value)
+		Library:SetGlow(value)
+	end,
+})
+Look:AddToggle("Look_Border", {
+	Text = "Border shimmer",
+	Default = true,
+	Callback = function(value)
+		Library:SetAnimatedBorder(value)
+	end,
+})
+Look:AddButton({
+	Text = "Fold sidebar",
+	Func = function()
+		Window:ToggleSidebar()
+	end,
+}):AddButton({
+	Text = "Search (Ctrl+K)",
+	Func = function()
+		Window:OpenPalette()
+	end,
+})
+
 -- preset dropdown, colour pickers, corner radius and a reset button
 RebornUI:AddThemeSettings(Settings, { Side = "Right" })
 
@@ -647,7 +694,7 @@ RebornUI:AddConfigManager(Cloud, { Side = "Left" })
 
 RebornUI:Notify({
 	Title = "reborncheats loaded",
-	Content = "Press <b>RightShift</b> to toggle the menu.",
+	Content = "Press <b>RightShift</b> to toggle the menu and <b>Ctrl+K</b> to search every setting.",
 	Type = "Success",
 	Duration = 5,
 })
