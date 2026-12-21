@@ -1001,7 +1001,7 @@ These are on by default. Turn each one off with its field (before creating the w
 | Staggered pages | Groupboxes fade in one after another when you switch tab or sub-tab. | `RebornUI.StaggerAnimations = false` |
 | Uppercase headers | Small capital groupbox titles. | `RebornUI.UppercaseHeaders = false` (before creating groupboxes) |
 
-Other touches that are always on: toggle knobs spring across with a small overshoot, buttons lift on hover, groupboxes have a slight top-to-bottom shade with a faint light line along the top edge and a border that brightens under the mouse, and slider and progress numbers use a fixed-width font.
+Other touches that are always on: toggle knobs spring across with a small overshoot, buttons lift on hover, groupboxes have a flat fill with a faint light line along the top edge and a border that brightens under the mouse, and slider and progress numbers use a fixed-width font.
 
 Roblox text has no letter-spacing setting, so the uppercase headers use the font's normal spacing.
 

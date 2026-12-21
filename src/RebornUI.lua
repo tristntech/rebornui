@@ -5479,12 +5479,8 @@ local function BuildSectionFrame(sub, column, layoutOrder)
 		Theme = { BackgroundColor3 = "Section" },
 		Parent = column,
 	}, {
+		-- a flat fill: Roblox dithers gradients, which looks speckled on dark colours
 		Corner(10),
-		-- a slight top-to-bottom shade
-		Create("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(226, 226, 226)),
-		}),
 	})
 	local stroke = Stroke()
 	stroke.Parent = frame
