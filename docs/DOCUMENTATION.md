@@ -139,7 +139,7 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.3.0"`). |
+| `RebornUI.Version` | Library version (`"2.3.1"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
@@ -160,7 +160,7 @@ RebornUI
 | `RebornUI.MaxNotifications` | How many notifications show at once before the rest fold into "+N more" (4). |
 | `RebornUI.Themes` / `RebornUI.ThemeOrder` / `RebornUI.ThemeName` | Built-in themes, their order, and the one last applied. See [Theming](#theming). |
 | `RebornUI.Layout` | Default layout for new windows: `"Columns"` (default) or `"List"`. See [Layouts](#layouts-columns-or-list). |
-| `RebornUI.Gradients` | `true` (default) = subtle accent gradients (light to normal shade of the accent). Change it with `SetGradients`. See [Look and feel](#look-and-feel). |
+| `RebornUI.Gradients` | `true` (default) = two-tone accent gradients (blue into indigo with the default accent). Change it with `SetGradients`. See [Look and feel](#look-and-feel). |
 | `RebornUI.Glow` | `true` (default) = soft accent glows. Change it with `SetGlow`. |
 | `RebornUI.AnimatedBorder` | `true` (default) = slow shimmer around the window border. Change it with `SetAnimatedBorder`. |
 | `RebornUI.UppercaseHeaders` | `true` = small uppercase groupbox titles (default `false`). Set it before you create groupboxes. |
@@ -1052,7 +1052,7 @@ RebornUI:SetTheme({
 | Key | Used for |
 | --- | --- |
 | `Accent` | Highlights, active toggles, slider fill, the "cheats" text |
-| `Accent2` | Second colour of the accent gradients. Optional: left out, it is a lighter shade of `Accent` (same hue, so a blue accent stays blue). Setting a new `Accent` without `Accent2` clears it. |
+| `Accent2` | Second colour of the accent gradients. Optional: left out, it is worked out from `Accent` with the hue shifted a little (blue runs into indigo). For a single-hue gradient, set it to a lighter shade of your accent. Setting a new `Accent` without `Accent2` clears it. |
 | `Background` | Window background |
 | `Sidebar` | Sidebar background |
 | `Section` | Groupboxes, notifications, tooltips |
@@ -1103,7 +1103,7 @@ These are on by default. Turn each one off with its field (before creating the w
 
 | Effect | What it does | Off |
 | --- | --- | --- |
-| Accent gradients | Active toggles and checkboxes, slider and progress fills, primary buttons, segmented pickers, finished stages and the "cheats" title use a gentle gradient from `Accent` to `Accent2` (by default a lighter shade of the same colour). | `RebornUI:SetGradients(false)` (flat accent) |
+| Accent gradients | Active toggles and checkboxes, slider and progress fills, primary buttons, segmented pickers, finished stages and the "cheats" title use a two-tone gradient from `Accent` to `Accent2` (blue into indigo by default). | `RebornUI:SetGradients(false)` (flat accent) |
 | Glow | A soft rounded accent halo that follows the shape of switched-on toggles and checkboxes, and the keyboard focus ring. | `RebornUI:SetGlow(false)` |
 | Border shimmer | A faint accent light travels slowly around the window outline. | `RebornUI:SetAnimatedBorder(false)`, or `AnimatedBorder = false` per window |
 | Staggered pages | Groupboxes fade in one after another when you switch tab or sub-tab. | `RebornUI.StaggerAnimations = false` |

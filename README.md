@@ -4,7 +4,7 @@
 
 ---
 
-RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-column groupboxes. It has rounded corners, smooth tweens, subtle blue gradients with a soft glow, and an accent colour that you can change while the game is running. It runs from a plain **LocalScript**.
+RebornUI gives you a clean dark interface with a sidebar, sub-tabs and two-column groupboxes. It has rounded corners, smooth tweens, two-tone accent gradients with a soft glow, and an accent colour that you can change while the game is running. It runs from a plain **LocalScript**.
 
 You can write menus in its own style or in the **Obsidian / Linoria style** (`AddLeftGroupbox`, `AddToggle("Idx", {...})`, `Toggles`/`Options`, `:OnChanged`), so most Obsidian scripts work as they are.
 

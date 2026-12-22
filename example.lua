@@ -76,7 +76,7 @@ local ICON_NAMES = {
 --==============================================================================
 
 local RebornUI = {
-	Version = "2.3.0",
+	Version = "2.3.1",
 
 	Flags = {},    -- [idx] = current value (every element with an idx/Flag)
 	Options = {},  -- [idx] = element object (everything except toggles)
@@ -513,8 +513,8 @@ local function SecondAccent(theme)
 	if s < 0.08 then
 		return Color3.fromHSV(h, s, math.clamp(v + (v > 0.5 and -0.18 or 0.18), 0, 1))
 	end
-	-- a lighter shade of the same colour, so a blue accent stays blue
-	return Color3.fromHSV(h, math.clamp(s * 0.7, 0, 1), math.clamp(v * 1.06, 0, 1))
+	-- the next hue over, so a blue accent runs from blue into indigo
+	return Color3.fromHSV((h + 0.055) % 1, math.clamp(s * 0.92, 0, 1), math.clamp(v * 1.06, 0, 1))
 end
 
 local function AccentSequence()
