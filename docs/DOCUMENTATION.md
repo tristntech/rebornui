@@ -1,4 +1,4 @@
-# RebornUI Documentation (v2.2)
+# RebornUI Documentation (v2.3)
 
 RebornUI (styled **reborn**<b>cheats</b>) is a UI library for Roblox, written in Luau. This page covers every public function, option and property.
 
@@ -23,6 +23,7 @@ Contents:
   - [Indexes, Toggles and Options](#indexes-toggles-and-options)
   - [Common element API](#common-element-api)
   - [Toggle and Checkbox](#toggle-and-checkbox)
+  - [Nested settings](#nested-settings)
   - [KeyPicker / Keybind](#keypicker--keybind)
   - [ColorPicker](#colorpicker)
   - [Slider](#slider)
@@ -33,6 +34,8 @@ Contents:
   - [Paragraph](#paragraph)
   - [Divider](#divider)
   - [Progress bar](#progress-bar)
+  - [Stages](#stages)
+  - [Stats](#stats)
   - [Range slider](#range-slider)
   - [Segmented picker](#segmented-picker)
   - [Image](#image)
@@ -136,14 +139,14 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.2.0"`). |
+| `RebornUI.Version` | Library version (`"2.3.0"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
 | `RebornUI.Flags` | `[idx] = current value` of every indexed element (plain values). |
 | `RebornUI.Theme` | The current theme colours. Change them with `SetTheme`. |
 | `RebornUI.IconSheet` | Image id of the icon sheet, `"rbxassetid://137121423191169"` by default (see [Icons](#icons)). |
-| `RebornUI.ForceCheckbox` | `true` = `AddToggle` draws checkboxes instead of switches. |
+| `RebornUI.ForceCheckbox` | `true` (default) = `AddToggle` draws checkboxes. Set it to `false` before creating toggles to get switches. |
 | `RebornUI.ToggleKeybind` | Set to a key picker (`Options.MenuKeybind`) to make it the menu key for every window. |
 | `RebornUI.KeybindFrame` | The keybind list frame. Set `.Visible` to show or hide it. |
 | `RebornUI.KeybindMenu:SetVisibilityControl(bool)` | `true` = the keybind list hides and shows together with the window. |
@@ -160,7 +163,7 @@ RebornUI
 | `RebornUI.Gradients` | `true` (default) = subtle accent gradients (light to normal shade of the accent). Change it with `SetGradients`. See [Look and feel](#look-and-feel). |
 | `RebornUI.Glow` | `true` (default) = soft accent glows. Change it with `SetGlow`. |
 | `RebornUI.AnimatedBorder` | `true` (default) = slow shimmer around the window border. Change it with `SetAnimatedBorder`. |
-| `RebornUI.UppercaseHeaders` | `true` (default) = small uppercase groupbox titles. Set it before you create groupboxes. |
+| `RebornUI.UppercaseHeaders` | `true` = small uppercase groupbox titles (default `false`). Set it before you create groupboxes. |
 | `RebornUI.CollapsibleGroupboxes` | `true` = every groupbox folds when you click its header (default `false`; see [Groupboxes](#groupboxes-sections)). |
 | `RebornUI.StaggerAnimations` | `true` (default) = groupboxes fade in one after another when a page opens. |
 | `RebornUI.ColorPresets` | The preset swatches in colour pickers: up to 9 hex strings or `Color3`s. |
@@ -204,7 +207,7 @@ local Window = RebornUI:CreateWindow({
 	UserSubtitle = "Premium: Yes",
 	ToggleKey = Enum.KeyCode.RightShift, -- or "RightShift"
 	NotifySide = "Right",
-	Size = Vector2.new(720, 500),        -- or UDim2.fromOffset(...)
+	Size = Vector2.new(800, 530),        -- or UDim2.fromOffset(...)
 	MinSize = Vector2.new(560, 380),
 	Position = UDim2.fromScale(0.5, 0.5),
 	SidebarWidth = 190,
@@ -222,7 +225,12 @@ local Window = RebornUI:CreateWindow({
 	Navigation = true,         -- false = no keyboard / gamepad control for this window
 	GamepadToggleKey = Enum.KeyCode.ButtonL3, -- false = no gamepad button
 	SidebarCollapsed = false,  -- true = start with the sidebar folded to icons
-	CollapseButton = true,     -- false = hide the round fold button on the sidebar edge
+	CollapseButton = true,     -- false = hide the fold button at the left of the top bar
+	SidebarTree = true,        -- sub-tabs listed under their tab in the sidebar
+	TopTabs = true,            -- sub-tabs in the top bar; false = a row under the page title
+	StatusBar = true,          -- bar along the bottom: menu key, time, game name, FPS and ping
+	StatusText = nil,          -- text in the middle of the status bar (default: the game's name)
+	NotificationBell = true,   -- bell with a history of notifications
 	AnimatedBorder = true,     -- false = no shimmer around this window's border
 	CommandPalette = true,     -- false = no Ctrl+K palette (and no "Ctrl K" hint in the search box)
 	Layout = "Columns",        -- or "List": one column of full-width rows (see below)
@@ -236,6 +244,8 @@ If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>,
 | `Window:AddTab(name, icon)` / `AddTab({ Name, Icon, Section, Pinned })` | Adds a sidebar tab. `Section` starts a sidebar heading; `Pinned = "Bottom"` puts the tab at the bottom of the sidebar (see [below](#sidebar-headings-and-folding)). |
 | `Window:AddSidebarSection(text)` (alias `AddTabSection`) | A small heading between tabs in the sidebar. |
 | `Window:SetSidebarCollapsed(bool)` / `ToggleSidebar()` | Folds the sidebar to icons only, or opens it again. `.SidebarCollapsed` is the current state. |
+| `Window:SetStatus(text)` | Changes the text in the middle of the status bar. |
+| `Window:ToggleNotificationHistory()` / `ClearNotificationHistory()` | Opens or closes the list behind the bell / empties it. `.NotificationHistory` holds the entries, newest first. |
 | `Window:OpenPalette(query?)` / `ClosePalette()` / `TogglePalette()` | The [command palette](#command-palette). |
 | `Window:AddKeyTab(name, icon)` | A tab with one centred column (for key systems). |
 | `Window:SelectTab(tab)` | Opens a tab (same as `tab:Select()`). |
@@ -255,7 +265,9 @@ If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>,
 
 Controls: drag the top bar or the logo area to move, drag the grip in the bottom-right corner to resize, **Ctrl+F** focuses the search box. Search filters the groupboxes and elements of the open tab; press **Enter** in it to search every tab in the [command palette](#command-palette) instead. **Ctrl+K**, or clicking the small **Ctrl K** hint at the right of the search box, opens the palette straight away.
 
-The top bar shows a breadcrumb above the page title, such as `reborncheats › Combat › Aim Assist`. Click a part to go back up: the window title opens the first tab, the tab name opens its first sub-tab, and the current page scrolls back to the top.
+The top bar shows the open tab's sub-tabs, which scroll sideways when they don't all fit. A tab without sub-tabs shows its icon, title and a small breadcrumb instead (`reborncheats › Character`); click the window title in it to open the first tab. With `TopTabs = false` every tab shows the title and breadcrumb, with its sub-tabs in a row underneath.
+
+The status bar along the bottom shows the menu key, the time, the game's name, and FPS and ping. Change the middle text with `StatusText` or `Window:SetStatus(text)`, or hide the bar with `StatusBar = false`.
 
 ### Layouts: columns or list
 
@@ -282,7 +294,7 @@ local Misc = Combat:AddSubTab("Misc", "wrench")
 
 | Method | Description |
 | --- | --- |
-| `Tab:AddSubTab(name, icon)` | Adds a sub-tab (the bar under the title appears once there is one). |
+| `Tab:AddSubTab(name, icon)` | Adds a sub-tab. It appears in the top bar and under its tab in the sidebar. |
 | `Tab:Select()` / `SubTab:Select()` | Opens it. |
 | `Tab:UpdateWarningBox({ Visible, Title, Text, IsNormal })` | Box above the groupboxes. `IsNormal = true` uses the accent colour instead of yellow. Also on sub-tabs. |
 | `Tab:AddLeftGroupbox`, `AddRightGroupbox`, `AddGroupbox`, `AddSection` | See below. Work on tabs and sub-tabs. |
@@ -290,7 +302,7 @@ local Misc = Combat:AddSubTab("Misc", "wrench")
 
 ### Sidebar headings and folding
 
-Each tab's icon sits in a rounded tile; the selected tab's tile fills with the accent gradient and sits on a softly glowing pill.
+The selected tab has an accent icon, a rounded pill and a small accent bar on its left. A tab with sub-tabs has an arrow: opening the tab lists its sub-tabs under it, and clicking the open tab again folds the list. Turn the list off with `SidebarTree = false`.
 
 Group tabs under small headings with `Section`, or add a heading yourself:
 
@@ -310,7 +322,7 @@ local Settings = Window:AddTab({ Name = "Settings", Icon = "settings", Pinned = 
 
 Pinned tabs ignore `Section` and keep their place while the tab list scrolls.
 
-The round button on the sidebar's edge folds the sidebar down to the icons. Hover an icon to see the tab's name. In code: `Window:SetSidebarCollapsed(true)`, `Window:ToggleSidebar()`, or `SidebarCollapsed = true` in `CreateWindow`.
+The menu button at the left of the top bar folds the sidebar down to the icons. Hover an icon to see the tab's name. In code: `Window:SetSidebarCollapsed(true)`, `Window:ToggleSidebar()`, or `SidebarCollapsed = true` in `CreateWindow`.
 
 ---
 
@@ -325,9 +337,9 @@ local Box4 = Tab:AddGroupbox({ Name = "Pinned", Side = "Right" })
 
 `AddSection` and `AddGroupbox` are the same thing. Options: `Name` (or `Title`), `Side` (`"Left"`/`"Right"`), `Icon` (or `IconName`), `Description`, `Collapsible`, `Collapsed`.
 
-Groupbox titles are drawn small and in capitals (`SILENT AIM`). Set `RebornUI.UppercaseHeaders = false` before creating groupboxes to keep them as typed.
+The icon and title sit in a small chip above the groupbox's card. Set `RebornUI.UppercaseHeaders = true` before creating groupboxes for small capital titles.
 
-**Folding.** `Collapsible = true` adds a chevron to the header; clicking the header folds the groupbox down to its title. `Collapsed = true` starts it folded (and makes it collapsible). `RebornUI.CollapsibleGroupboxes = true` makes every groupbox collapsible.
+**Folding.** `Collapsible = true` adds an arrow to the title chip; clicking the chip folds the card away. `Collapsed = true` starts it folded (and makes it collapsible). `RebornUI.CollapsibleGroupboxes = true` makes every groupbox collapsible.
 
 ```lua
 local Extra = Tab:AddRightGroupbox({ Name = "Advanced", Icon = "layers", Collapsible = true, Collapsed = true })
@@ -402,6 +414,8 @@ Every element is also returned by its `Add...` call, so you can keep it in a loc
 
 Common options: `Callback` (also `Func`), `Default`, `Tooltip`, `DisabledTooltip` (shown while disabled), `Disabled`, `Visible`, `Risky` (label drawn in red), `Description`.
 
+**Help icons.** `Help = "..."` puts a small **?** right after the label; hovering it shows the text. It works on the same elements as `Description`, plus progress bars.
+
 **Descriptions.** `Description = "..."` adds a short grey line under the label. It works on toggles, checkboxes, sliders, range sliders, dropdowns, inputs, segmented pickers, and standalone key pickers and colour pickers. A description that's too long ends in "…" and shows in full when you hover the element (unless it has its own `Tooltip`).
 
 ```lua
@@ -429,7 +443,7 @@ local Fly = Box:AddToggle("Fly", {
 Box:AddCheckbox("AutoSave", { Text = "Auto save", Default = true })
 ```
 
-- `AddToggle` draws a switch, `AddCheckbox` a checkbox. `RebornUI.ForceCheckbox = true` (or `Checkbox = true` in the options) makes `AddToggle` draw a checkbox too.
+- `AddToggle` and `AddCheckbox` both draw a checkbox on the right of the row. For switches, set `RebornUI.ForceCheckbox = false` before creating toggles, or `Checkbox = false` on a single `AddToggle`.
 - `:SetValue(bool)`, `:Toggle()`.
 - Add-ons sit on the right of the row and **return the toggle**, so they chain:
 
@@ -442,6 +456,21 @@ Box:AddToggle("ESP", { Text = "ESP" })
 - `toggle:AddKeyPicker(idx, options)`: a key picker. With `SyncToggleState = true` the key flips the toggle (`Toggle` mode) or holds it on (`Hold` mode).
 - `toggle:AddKeybind(idx, options)`: the same, but `SyncToggleState` defaults to `true`.
 - `toggle:AddColorPicker(idx, options)`: a colour swatch; the picker opens as a floating card next to it.
+
+### Nested settings
+
+`toggle:AddGroup()` returns a group nested under the toggle. It takes every `Add...` element, and a toggle inside it can have its own group.
+
+```lua
+local Cast = Box:AddToggle("AutoCast", { Text = "Auto Cast" }):AddGroup()
+Cast:AddDropdown("CastMethod", { Text = "Cast Method", Help = "How the rod is thrown", Values = { "Perfect", "Instant" }, Default = 1 })
+Cast:AddSlider("CastPower", { Text = "Cast Power", Min = 0, Max = 100, Default = 100, Suffix = "%" })
+```
+
+- The group opens when the toggle turns on and folds when it turns off. The arrow left of the toggle opens or folds it at any time.
+- `AddGroup({ Auto = false })` leaves folding to the arrow only (it starts open). `AddGroup({ Expanded = true })` sets how it starts.
+- `Group:SetExpanded(bool)`; `.Expanded` is the current state. `toggle.Group` is the group.
+- Add key and colour pickers to the toggle **before** `:AddGroup()`, since that returns the group. Nested settings keep their values and still work while folded; check the toggle in your own code.
 
 ### KeyPicker / Keybind
 
@@ -630,6 +659,47 @@ Bar:SetColor("Success")
 
 Progress bars aren't saved in configs.
 
+### Stages
+
+Shows where a multi-step task is: finished stages are ticked, the current one is ringed, the rest are numbered.
+
+```lua
+local Stage = Box:AddStages("FishStage", {
+	Text = "Stage",            -- leave out for no title row
+	Icon = "activity",         -- any Lucide icon name
+	Stages = { "Ready", "Cast", "Lure", "Reel", "Caught" },
+	Default = 1,               -- a number or a name
+	Callback = function(index) end,
+})
+Stage:SetValue("Reel")         -- or SetValue(4); alias SetStage
+Stage:Next()
+Stage:Complete()               -- ticks every stage
+Stage:Reset()                  -- back to the first
+```
+
+- `.Value` is the current stage's number: `0` = not started, one more than the number of stages = all done. `:GetStage()` returns its name.
+- `:SetStages(list)` replaces the stages. Three to five short names fit best. Stages aren't saved in configs.
+
+### Stats
+
+A grid of small name / value cards.
+
+```lua
+local Stats = Box:AddStats({
+	Columns = 3,
+	Stats = {
+		{ Name = "Cash", Value = 3030, Accent = true },     -- value in the accent colour
+		{ Name = "Level", Value = 9 },
+		{ Name = "Rarity", Value = "Common", Color = "Success" },  -- a theme key or a Color3
+	},
+})
+Stats:Set("Cash", 3100)
+Stats:SetValue({ Cash = 3200, Level = 10 })   -- several at once
+Stats:AddStat({ Name = "Streak", Value = 4 })
+```
+
+`Set` with a new name adds a card. `.Value` is a table of the current values. Stats aren't saved in configs.
+
 ### Range slider
 
 A slider with two handles that picks a minimum and a maximum.
@@ -767,7 +837,7 @@ RebornUI:Notify({
 RebornUI:Notify("Short message", 3)
 ```
 
-Each notification has an icon in a tile tinted with its type colour (info, check, warning triangle or error octagon). A thin line along the bottom edge runs down until it closes. Click a notification to close it early. The call returns `{ Close = fn }`.
+Each notification has an icon in a tile tinted with its type colour (info, check, warning triangle or error octagon). A thin line along the bottom edge runs down until it closes. Closed notifications stay in the list behind the **bell** in the top bar (the last 40); its badge counts the ones since you last opened it. Click a notification to close it early. The call returns `{ Close = fn }`.
 
 More options:
 
@@ -1033,15 +1103,12 @@ These are on by default. Turn each one off with its field (before creating the w
 
 | Effect | What it does | Off |
 | --- | --- | --- |
-| Accent gradients | Active toggles and checkboxes, slider and progress fills, primary buttons, segmented pickers, the selected tab tile and the "cheats" title use a gentle gradient from `Accent` to `Accent2` (by default a lighter shade of the same colour). | `RebornUI:SetGradients(false)` (flat accent) |
-| Glow | A soft rounded accent halo that follows the shape of the selected tab's icon tile, switched-on toggles and checkboxes, and the keyboard focus ring. | `RebornUI:SetGlow(false)` |
+| Accent gradients | Active toggles and checkboxes, slider and progress fills, primary buttons, segmented pickers, finished stages and the "cheats" title use a gentle gradient from `Accent` to `Accent2` (by default a lighter shade of the same colour). | `RebornUI:SetGradients(false)` (flat accent) |
+| Glow | A soft rounded accent halo that follows the shape of switched-on toggles and checkboxes, and the keyboard focus ring. | `RebornUI:SetGlow(false)` |
 | Border shimmer | A faint accent light travels slowly around the window outline. | `RebornUI:SetAnimatedBorder(false)`, or `AnimatedBorder = false` per window |
 | Staggered pages | Groupboxes fade in one after another when you switch tab or sub-tab. | `RebornUI.StaggerAnimations = false` |
-| Uppercase headers | Small capital groupbox titles. | `RebornUI.UppercaseHeaders = false` (before creating groupboxes) |
 
 Other touches that are always on: toggle knobs spring across with a small overshoot, buttons lift on hover, groupboxes have a flat fill with a faint light line along the top edge and a border that brightens under the mouse, and slider and progress numbers use a fixed-width font.
-
-Roblox text has no letter-spacing setting, so the uppercase headers use the font's normal spacing.
 
 ---
 

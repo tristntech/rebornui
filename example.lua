@@ -76,7 +76,7 @@ local ICON_NAMES = {
 --==============================================================================
 
 local RebornUI = {
-	Version = "2.2.0",
+	Version = "2.3.0",
 
 	Flags = {},    -- [idx] = current value (every element with an idx/Flag)
 	Options = {},  -- [idx] = element object (everything except toggles)
@@ -86,7 +86,7 @@ local RebornUI = {
 	Windows = {},
 
 	Unloaded = false,
-	ForceCheckbox = false,
+	ForceCheckbox = true, -- toggles are checkboxes; false = switches
 	NotifySide = "Right",
 	CornerRadius = 12,
 	ShowCustomCursor = false,
@@ -105,7 +105,7 @@ local RebornUI = {
 	Gradients = true,       -- two-tone accent gradients on fills, buttons and the title
 	Glow = true,            -- soft accent glow behind the active tab, toggles and focus
 	AnimatedBorder = true,  -- slow accent shimmer around the window outline
-	UppercaseHeaders = true, -- small uppercase groupbox titles
+	UppercaseHeaders = false, -- true = small uppercase groupbox titles
 	CollapsibleGroupboxes = false, -- every groupbox can be folded by clicking its header
 	StaggerAnimations = true, -- groupboxes fade in one after another when a page opens
 	ClipboardFunction = nil, -- e.g. setclipboard; used by the colour picker's copy button
@@ -243,7 +243,7 @@ local function AddHook(owner, fn)
 	table.insert(ThemeHooks, { fn, owner })
 end
 
-local function Create(className, props, children)
+local function Create(className: any, props: any, children: any): any
 	local object: any = Instance.new(className)
 	if object:IsA("GuiObject") then
 		object.BorderSizePixel = 0
@@ -281,7 +281,7 @@ local function Create(className, props, children)
 	return object
 end
 
-local function Tween(object, props, time, style, direction)
+local function Tween(object, props, time, style, direction): any
 	local tween = TweenService:Create(
 		object,
 		TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out),
@@ -292,7 +292,7 @@ local function Tween(object, props, time, style, direction)
 end
 
 -- Tween, or set instantly when time == 0
-local function Animate(object, props, time, style, direction)
+local function Animate(object, props, time, style, direction): any
 	if time == 0 then
 		for key, value in pairs(props) do
 			object[key] = value
@@ -302,15 +302,15 @@ local function Animate(object, props, time, style, direction)
 	return Tween(object, props, time, style, direction)
 end
 
-local function Corner(radius)
+local function Corner(radius): any
 	return Create("UICorner", { CornerRadius = UDim.new(0, radius or 6) })
 end
 
-local function Round()
+local function Round(): any
 	return Create("UICorner", { CornerRadius = UDim.new(1, 0) })
 end
 
-local function Stroke(themeKey, thickness, transparency)
+local function Stroke(themeKey, thickness, transparency): any
 	return Create("UIStroke", {
 		Thickness = thickness or 1,
 		Transparency = transparency or 0,
@@ -328,7 +328,7 @@ local function Padding(top, right, bottom, left)
 	})
 end
 
-local function List(padding, direction, hAlign, vAlign)
+local function List(padding, direction, hAlign, vAlign): any
 	return Create("UIListLayout", {
 		Padding = UDim.new(0, padding or 0),
 		FillDirection = direction or Enum.FillDirection.Vertical,
@@ -338,7 +338,7 @@ local function List(padding, direction, hAlign, vAlign)
 	})
 end
 
-local function Label(props)
+local function Label(props: any): any
 	props.BackgroundTransparency = 1
 	props.FontFace = props.FontFace or GetFont(W_MED)
 	props.TextSize = props.TextSize or 14
@@ -545,7 +545,7 @@ local function AccentGradient(object, rotation)
 end
 
 -- fills a frame with the accent gradient
-local function AccentFill(frame, rotation)
+local function AccentFill(frame, rotation): any
 	frame.BackgroundColor3 = Color3.new(1, 1, 1)
 	return AccentGradient(frame, rotation)
 end
@@ -587,6 +587,23 @@ local function GradientButton(button, radius)
 		end)
 	end
 	return fill
+end
+
+local function GetPing()
+	local stats: any = Stats
+	local ok, value = pcall(function()
+		return stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+	end)
+	if ok and type(value) == "number" then
+		return value
+	end
+	local ok2, network = pcall(function()
+		return LocalPlayer:GetNetworkPing()
+	end)
+	if ok2 and type(network) == "number" then
+		return network * 2000
+	end
+	return nil
 end
 
 -- A soft halo that follows its parent's rounded shape: a few rounded layers, each a
@@ -951,6 +968,7 @@ local function NewElement(kind, idx, opts)
 		Tooltip = opts.Tooltip,
 		DisabledTooltip = opts.DisabledTooltip,
 		Description = opts.Description,
+		Help = opts.Help,
 		NoContextMenu = opts.ContextMenu == false,
 		_changed = {},
 	}, Element)
@@ -2494,12 +2512,17 @@ function RebornUI:CreateWindow(opts)
 	-- "Columns" (two columns of groupboxes, default) or "List" (one column, full-width rows)
 	window.Layout = string.lower(tostring(opts.Layout or Lib.Layout or "Columns")) == "list" and "List" or "Columns"
 	window.ToggleKey = ParseKey(opts.ToggleKey) or Enum.KeyCode.RightShift
+	window.SidebarTree = opts.SidebarTree ~= false -- sub-tabs nested under their tab in the sidebar
+	window.TopTabs = opts.TopTabs ~= false         -- sub-tabs of the open tab in the top bar
+	window.NotificationHistory = {}                -- newest first, shown by the bell
+	window._unread = 0
+	local statusHeight = opts.StatusBar == false and 0 or 30
 	window.FolderCallback = opts.FolderCallback
 	window.AlwaysOnTop = false
 	window._notifyOrder = 0
 	window._tipToken = 0
 
-	local size = opts.Size or Vector2.new(720, 500)
+	local size = opts.Size or Vector2.new(800, 530)
 	if typeof(size) == "UDim2" then
 		size = Vector2.new(size.X.Offset, size.Y.Offset)
 	end
@@ -2647,7 +2670,6 @@ function RebornUI:CreateWindow(opts)
 	window._sidebar = sidebar
 	window._sidebarWidth = sidebarWidth
 	window._sidebarOrder = 0
-	window._sidebarLines = {}
 	window.SidebarCollapsed = false
 	Create("Frame", {
 		AnchorPoint = Vector2.new(1, 0),
@@ -2761,42 +2783,10 @@ function RebornUI:CreateWindow(opts)
 	renderTitle()
 	window._sidebarTexts = { titleMain, titleAccent, subtitle }
 
-	-- small round button on the sidebar edge that folds the sidebar to icons only
-	local collapseButton = Create("TextButton", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, 0, 0, 76),
-		Size = UDim2.fromOffset(20, 20),
-		ZIndex = 8,
-		Theme = { BackgroundColor3 = "Section" },
-		Parent = sidebar,
-	}, { Round() })
-	Stroke().Parent = collapseButton
-	local collapseIcon, setCollapseColor = MakeIcon(collapseButton, "chevron-left", 12, 7, 1.6)
-	collapseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	collapseIcon.Position = UDim2.fromScale(0.5, 0.5)
-	collapseIcon.ZIndex = 9
-	setCollapseColor(Lib.Theme.TextDim, 0)
-	window._collapseIcon = collapseIcon
-	Connect(window, collapseButton.MouseEnter, function()
-		setCollapseColor(Lib.Theme.Accent, 0.15)
-	end)
-	Connect(window, collapseButton.MouseLeave, function()
-		setCollapseColor(Lib.Theme.TextDim, 0.15)
-	end)
-	Connect(window, collapseButton.Activated, function()
-		window:ToggleSidebar()
-	end)
-	AddHook(window, function()
-		setCollapseColor(Lib.Theme.TextDim, 0.3)
-	end)
-	if opts.CollapseButton == false then
-		collapseButton.Visible = false
-	end
-
 	-- tab list
 	local tabScroll = Create("ScrollingFrame", {
 		Position = UDim2.fromOffset(0, 80),
-		Size = UDim2.new(1, -1, 1, -80 - 70),
+		Size = UDim2.new(1, -1, 1, -80 - 70 - statusHeight),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 0,
 		CanvasSize = UDim2.new(),
@@ -2808,7 +2798,7 @@ function RebornUI:CreateWindow(opts)
 	local function makePill(parent, y)
 		local highlight = Create("Frame", {
 			Position = UDim2.fromOffset(12, y),
-			Size = UDim2.new(1, -24, 0, 38),
+			Size = UDim2.new(1, -24, 0, 34),
 			BackgroundTransparency = 1,
 			Visible = false,
 			Parent = parent,
@@ -2818,8 +2808,15 @@ function RebornUI:CreateWindow(opts)
 			ZIndex = 2,
 			Theme = { BackgroundColor3 = "Element" },
 			Parent = highlight,
-		}, { Corner(10) })
+		}, { Corner(8) })
 		Stroke("Stroke", 1, 0.35).Parent = pill
+		-- accent bar on the outside edge
+		AccentFill(Create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -8, 0.5, 0),
+			Size = UDim2.fromOffset(3, 16),
+			Parent = highlight,
+		}, { Corner(2) }), 90)
 		return highlight
 	end
 	local tabHighlight = makePill(tabScroll, 6)
@@ -2837,7 +2834,7 @@ function RebornUI:CreateWindow(opts)
 	-- tabs pinned to the bottom of the sidebar, above the user card (AddTab({ Pinned = "Bottom" }))
 	local pinnedArea = Create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -70),
+		Position = UDim2.new(0, 0, 1, -70 - statusHeight),
 		Size = UDim2.new(1, -1, 0, 0),
 		AutomaticSize = AUTO_Y,
 		BackgroundTransparency = 1,
@@ -2857,7 +2854,7 @@ function RebornUI:CreateWindow(opts)
 	-- the tab list ends where the pinned tabs start
 	local function fitTabList()
 		local pinned = pinnedArea.Visible and window:_unscale(pinnedArea.AbsoluteSize.Y) or 0
-		tabScroll.Size = UDim2.new(1, -1, 1, -80 - 70 - pinned)
+		tabScroll.Size = UDim2.new(1, -1, 1, -80 - 70 - statusHeight - pinned)
 	end
 	Connect(window, pinnedArea:GetPropertyChangedSignal("AbsoluteSize"), fitTabList)
 	Connect(window, pinnedArea:GetPropertyChangedSignal("Visible"), fitTabList)
@@ -2865,7 +2862,7 @@ function RebornUI:CreateWindow(opts)
 	-- user card
 	local userCard = Create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
+		Position = UDim2.new(0, 0, 1, -statusHeight),
 		Size = UDim2.new(1, -1, 0, 66),
 		BackgroundTransparency = 1,
 		Parent = sidebar,
@@ -2935,9 +2932,75 @@ function RebornUI:CreateWindow(opts)
 	window._content = content
 
 	local topbar = Create("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = content })
+	window._topbar = topbar
+	-- square icon button used on the top bar; returns button, icon holder
+	local function topButton(iconName, position, onClick)
+		local button = Create("TextButton", {
+			AnchorPoint = Vector2.new(position.X.Scale, 0.5),
+			Position = position,
+			Size = UDim2.fromOffset(34, 34),
+			Theme = { BackgroundColor3 = "Element" },
+			Parent = topbar,
+		}, { Corner(8) })
+		Stroke().Parent = button
+		local icon, setColor = MakeIcon(button, iconName, 16, 10, 1.6)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		setColor(Lib.Theme.TextDim, 0)
+		Connect(window, button.MouseEnter, function()
+			Tween(button, { BackgroundColor3 = Lib.Theme.ElementHover }, 0.15)
+			setColor(Lib.Theme.Accent, 0.15)
+		end)
+		Connect(window, button.MouseLeave, function()
+			Tween(button, { BackgroundColor3 = Lib.Theme.Element }, 0.15)
+			setColor(Lib.Theme.TextDim, 0.15)
+		end)
+		AddHook(window, function()
+			setColor(Lib.Theme.TextDim, 0.3)
+		end)
+		Connect(window, button.Activated, onClick)
+		return button
+	end
+	local foldShown = opts.CollapseButton ~= false
+	if foldShown then
+		topButton("menu", UDim2.new(0, 16, 0.5, 0), function()
+			window:ToggleSidebar()
+		end)
+	end
+	-- the page title (or the sub-tabs) sits between the fold button and the search box
+	local titleX = foldShown and 62 or 18
+	local rightWidth = 18
+	if opts.FolderButton ~= false then
+		rightWidth = rightWidth + 42
+	end
+	local searchRight = rightWidth
+	if opts.Search ~= false then
+		rightWidth = rightWidth + 164
+	end
+	if opts.NotificationBell ~= false then
+		window._bell = topButton("bell", UDim2.new(1, -rightWidth, 0.5, 0), function()
+			window:ToggleNotificationHistory()
+		end)
+		local badge = Create("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -3, 0, 3),
+			Size = UDim2.fromOffset(16, 16),
+			TextSize = 10,
+			FontFace = GetFont(W_BOLD),
+			Visible = false,
+			ZIndex = 3,
+			Theme = { BackgroundColor3 = "Accent", TextColor3 = "Knob" },
+			Parent = window._bell,
+		}, { Round() })
+		window._bellBadge = badge
+		rightWidth = rightWidth + 42
+	end
+	window._titleX = titleX + 42
+	window._subBarX = titleX
+	window._topRight = rightWidth
 	local pageIcon = Create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 20, 0.5, 0),
+		Position = UDim2.new(0, titleX, 0.5, 0),
 		Size = UDim2.fromOffset(32, 32),
 		BackgroundTransparency = 0.84,
 		Theme = { BackgroundColor3 = "Accent" },
@@ -2946,15 +3009,15 @@ function RebornUI:CreateWindow(opts)
 	window._pageIcon = pageIcon
 	-- breadcrumb above the page title ("reborncheats › Combat › Aim Assist"); each part is clickable
 	window._crumbs = Create("Frame", {
-		Position = UDim2.fromOffset(64, 11),
-		Size = UDim2.new(1, -340, 0, 14),
+		Position = UDim2.fromOffset(window._titleX, 11),
+		Size = UDim2.new(1, -window._titleX - rightWidth, 0, 14),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = topbar,
 	}, { List(5, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center) })
 	window._pageTitle = Label({
-		Position = UDim2.fromOffset(64, 25),
-		Size = UDim2.new(1, -340, 0, 26),
+		Position = UDim2.fromOffset(window._titleX, 25),
+		Size = UDim2.new(1, -window._titleX - rightWidth, 0, 26),
 		Text = "",
 		FontFace = GetFont(W_BOLD),
 		TextSize = 21,
@@ -2965,8 +3028,8 @@ function RebornUI:CreateWindow(opts)
 	-- search
 	local search = Create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -62, 0.5, 0),
-		Size = UDim2.fromOffset(200, 34),
+		Position = UDim2.new(1, -searchRight, 0.5, 0),
+		Size = UDim2.fromOffset(156, 34),
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = topbar,
 	}, { Corner(8) })
@@ -3098,14 +3161,13 @@ function RebornUI:CreateWindow(opts)
 	end)
 	if opts.FolderButton == false then
 		folderButton.Visible = false
-		search.Position = UDim2.new(1, -18, 0.5, 0)
 	end
 
 	-- pages
 	local pages = Create("Frame", {
 		Name = "Pages",
 		Position = UDim2.fromOffset(0, 62),
-		Size = UDim2.new(1, 0, 1, -62),
+		Size = UDim2.new(1, 0, 1, -62 - statusHeight),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = content,
@@ -3120,6 +3182,85 @@ function RebornUI:CreateWindow(opts)
 		Parent = pages,
 	}, { coverCorner })
 	table.insert(window._corners, coverCorner)
+
+	-- status bar: menu key | time, game name, FPS and ping
+	if statusHeight > 0 then
+		local function strip(parent, width)
+			local bar = Create("Frame", {
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, width, 0, statusHeight),
+				BackgroundTransparency = 1,
+				Parent = parent,
+			})
+			Create("Frame", {
+				Size = UDim2.new(1, 0, 0, 1),
+				Theme = { BackgroundColor3 = "Stroke" },
+				Parent = bar,
+			})
+			return bar
+		end
+		local function text(parent, position, size, align)
+			return Label({
+				Position = position,
+				Size = size,
+				Text = "",
+				TextSize = 12,
+				TextXAlignment = align,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Theme = { TextColor3 = "TextDim" },
+				Parent = parent,
+			})
+		end
+		local hint = text(strip(sidebar, -1), UDim2.fromOffset(8, 0), UDim2.new(1, -16, 1, 0), Enum.TextXAlignment.Center)
+		table.insert(window._sidebarTexts, hint)
+		local bar = strip(content, 0)
+		local clock = text(bar, UDim2.fromOffset(18, 0), UDim2.new(0, 80, 1, 0), Enum.TextXAlignment.Left)
+		local middle = text(bar, UDim2.fromOffset(104, 0), UDim2.new(1, -254, 1, 0), Enum.TextXAlignment.Center)
+		local stats = text(bar, UDim2.new(1, -146, 0, 0), UDim2.new(0, 116, 1, 0), Enum.TextXAlignment.Right)
+		window._statusLabel = middle
+		middle.Text = tostring(opts.StatusText or game.Name)
+		if opts.StatusText == nil then
+			task.spawn(function()
+				local market: any = MarketplaceService
+				local ok, info = pcall(function()
+					return market:GetProductInfoAsync(game.PlaceId)
+				end)
+				if not ok then
+					ok, info = pcall(function()
+						return market:GetProductInfo(game.PlaceId)
+					end)
+				end
+				if ok and type(info) == "table" and info.Name and middle.Parent and not window._statusSet then
+					middle.Text = info.Name
+				end
+			end)
+		end
+		local fps = 0
+		local function refresh()
+			local key = window.ToggleKey
+			if Lib.ToggleKeybind then
+				key = Lib.ToggleKeybind._key
+			end
+			hint.Text = key and ("Press " .. string.upper(KeyLabel(key)) .. " to hide") or ""
+			clock.Text = os.date("%I:%M %p")
+			local ping = GetPing()
+			stats.Text = string.format("%d FPS", math.floor(fps + 0.5)) .. (ping and string.format("  ·  %d ms", math.floor(ping + 0.5)) or "")
+		end
+		refresh()
+		local frames, elapsed = 0, 0
+		Connect(window, RunService.RenderStepped, function(delta)
+			frames = frames + 1
+			elapsed = elapsed + delta
+			if elapsed >= 0.5 then
+				fps = frames / elapsed
+				frames, elapsed = 0, 0
+				if window.Visible then
+					refresh()
+				end
+			end
+		end)
+	end
 
 	-- resize grip
 	local grip = Create("TextButton", {
@@ -3338,6 +3479,7 @@ function RebornUI:CreateWindow(opts)
 		}, 0.08)
 	end
 	OnDrag(window, topbar, beginDrag, moveDrag)
+	window._dragHandlers = { beginDrag, moveDrag }
 	OnDrag(window, header, beginDrag, moveDrag)
 
 	local resizeStart, startSize, resizePosition
@@ -3688,6 +3830,23 @@ function Window:_applySearch()
 					any = true
 				end
 			end
+			-- a match inside nested settings shows its toggle and opens the group
+			for _, entry in ipairs(section.Elements) do
+				local nested = entry.Section
+				while nested and nested._owner do
+					if query == "" or sectionMatch then
+						if nested._peeked then
+							nested:_peek(false)
+						end
+					elseif entry.Frame.Visible and not nested._owner.Hidden then
+						nested._owner._frame.Visible = true
+						if not nested._peeked then
+							nested:_peek(true)
+						end
+					end
+					nested = nested._parent
+				end
+			end
 			section.Frame.Visible = (not section.Hidden) and (query == "" or sectionMatch or any)
 		end
 	end
@@ -3700,8 +3859,8 @@ local function RevealSections(sub)
 	end
 	local delay = 0
 	for _, section in ipairs(sub.Sections) do
-		local frame = section.Frame
-		if frame and frame.Visible then
+		local frame = section._card or section.Frame
+		if frame and frame.Visible and section.Frame.Visible then
 			local cover = Create("Frame", {
 				Name = "Reveal",
 				Size = UDim2.fromScale(1, 1),
@@ -3759,14 +3918,24 @@ function Window:SelectTab(tab, instant)
 			instant = true
 		end
 	end
-	Animate(highlight, { Position = UDim2.fromOffset(12, self:_tabY(tab)) }, snap and 0 or 0.38)
+	self._pillTween = Animate(highlight, { Position = UDim2.fromOffset(12, self:_tabY(tab)) }, snap and 0 or 0.38)
+	-- only the open tab shows its sub-tabs in the sidebar
+	for _, item in ipairs(self.Tabs) do
+		item:_setTree(item == tab, instant)
+	end
+	for _, sub in ipairs(tab.SubTabs) do
+		if sub._render then
+			sub._render(instant)
+		end
+	end
+	self:_syncTopbar()
 
 	local pageTitle = self._pageTitle
 	pageTitle.Text = tab.Name
 	if not instant then
 		pageTitle.TextTransparency = 1
-		pageTitle.Position = UDim2.fromOffset(72, 25)
-		Tween(pageTitle, { TextTransparency = 0, Position = UDim2.fromOffset(64, 25) }, 0.35)
+		pageTitle.Position = UDim2.fromOffset(self._titleX + 8, 25)
+		Tween(pageTitle, { TextTransparency = 0, Position = UDim2.fromOffset(self._titleX, 25) }, 0.35)
 		self:_fadeCover()
 		tab.Page.Position = UDim2.fromOffset(0, 12)
 		Tween(tab.Page, { Position = UDim2.fromOffset(0, 0) }, 0.4)
@@ -3777,6 +3946,29 @@ function Window:SelectTab(tab, instant)
 	end)
 	self:_applySearch()
 	self:_renderCrumbs()
+end
+
+-- the top bar shows either the open tab's sub-tabs or its title
+function Window:_syncTopbar()
+	local active = self.ActiveTab
+	local tabs = self.TopTabs and active ~= nil and active._hasSubTabs == true
+	if self.TopTabs then
+		for _, tab in ipairs(self.Tabs) do
+			tab.SubBar.Visible = tabs and tab == active
+		end
+	end
+	self._pageIcon.Visible = not tabs
+	self._pageTitle.Visible = not tabs
+	self._crumbs.Visible = not tabs
+end
+
+-- the text in the middle of the status bar (the game's name by default)
+function Window:SetStatus(text)
+	self._statusSet = true
+	if self._statusLabel then
+		self._statusLabel.Text = tostring(text or "")
+	end
+	return self
 end
 
 -- y of a tab button inside the sidebar list (where the pill goes)
@@ -3795,7 +3987,7 @@ end
 function Window:AddSidebarSection(text)
 	local collapsed = self.SidebarCollapsed == true
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextSidebarOrder(),
 		Parent = self._tabHolder,
@@ -3803,29 +3995,26 @@ function Window:AddSidebarSection(text)
 	local label = Label({
 		Position = UDim2.fromOffset(9, 7),
 		Size = UDim2.new(1, -9, 0, 14),
-		Text = string.upper(tostring(text or "")),
-		TextSize = 11,
-		FontFace = GetFont(W_BOLD),
+		Text = tostring(text or ""),
+		TextSize = 12,
+		FontFace = GetFont(W_SEMI),
 		TextTransparency = collapsed and 1 or 0,
 		Visible = not collapsed,
 		Theme = { TextColor3 = "TextMuted" },
 		Parent = holder,
 	})
-	local line = Create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(22, 14),
-		Size = UDim2.fromOffset(16, 1),
-		Visible = collapsed,
+	Create("Frame", {
+		Position = UDim2.fromOffset(2, 25),
+		Size = UDim2.new(1, -4, 0, 1),
 		Theme = { BackgroundColor3 = "Stroke" },
 		Parent = holder,
 	})
 	table.insert(self._sidebarTexts, label)
-	table.insert(self._sidebarLines, line)
 	return {
 		Frame = holder,
 		Label = label,
 		SetText = function(_, value)
-			label.Text = string.upper(tostring(value))
+			label.Text = tostring(value)
 		end,
 	}
 end
@@ -3839,7 +4028,6 @@ function Window:SetSidebarCollapsed(collapsed, instant)
 	local time = instant and 0 or 0.38
 	Animate(self._sidebar, { Size = UDim2.new(0, width, 1, 0) }, time)
 	Animate(self._content, { Position = UDim2.fromOffset(width, 0), Size = UDim2.new(1, -width, 1, 0) }, time)
-	Animate(self._collapseIcon, { Rotation = collapsed and 180 or 0 }, time)
 	self._foldToken = (self._foldToken or 0) + 1
 	local token = self._foldToken
 	for _, label in ipairs(self._sidebarTexts) do
@@ -3852,8 +4040,8 @@ function Window:SetSidebarCollapsed(collapsed, instant)
 			end
 		end
 	end
-	for _, line in ipairs(self._sidebarLines) do
-		line.Visible = collapsed
+	for _, tab in ipairs(self.Tabs) do
+		tab:_setTree(tab.Expanded == true, instant)
 	end
 	local function settle()
 		if token == self._foldToken then
@@ -3955,6 +4143,170 @@ end
 
 local NOTIFY_ICONS = { Info = "info", Success = "circle-check", Warning = "triangle-alert", Error = "octagon-alert" }
 
+function Window:_renderBadge()
+	local badge = self._bellBadge
+	if badge then
+		badge.Visible = self._unread > 0
+		badge.Text = self._unread > 9 and "9+" or tostring(self._unread)
+	end
+end
+
+function Window:_pushHistory(title, content, icon, colorKey)
+	local text = string.gsub(tostring(content or ""), "<[^>]+>", "")
+	table.insert(self.NotificationHistory, 1, {
+		Title = tostring(title), Content = text, Icon = icon, Color = colorKey, Time = os.date("%H:%M"),
+	})
+	if #self.NotificationHistory > 40 then
+		table.remove(self.NotificationHistory)
+	end
+	self._unread = self._unread + 1
+	self:_renderBadge()
+end
+
+function Window:ClearNotificationHistory()
+	self.NotificationHistory = {}
+	self._unread = 0
+	self:_renderBadge()
+end
+
+-- the list behind the bell: everything that was shown this session, newest first
+function Window:ToggleNotificationHistory()
+	local bell = self._bell
+	if self._historyPopup and self._historyPopup.Parent then
+		ClosePopup()
+		return
+	end
+	if not bell then
+		return
+	end
+	self._unread = 0
+	self:_renderBadge()
+	local window = self
+	local history = self.NotificationHistory
+	local listHeight = math.clamp(#history * 50, 50, 300)
+	local popup = Create("Frame", {
+		Size = UDim2.fromOffset(290, listHeight + 48),
+		BackgroundTransparency = 1,
+		ZIndex = 300,
+		Parent = self._gui,
+	})
+	local scale = Create("UIScale", { Parent = popup })
+	local shadow = PopupShadow(popup)
+	local card = Create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 2,
+		Active = true,
+		Theme = { BackgroundColor3 = "Section" },
+		Parent = popup,
+	}, { Corner(10) })
+	Stroke().Parent = card
+	Label({
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -80, 0, 40),
+		Text = "Notifications",
+		FontFace = GetFont(W_SEMI),
+		Parent = card,
+	})
+	local clear = Create("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(52, 24),
+		Text = "Clear",
+		TextSize = 12,
+		Visible = #history > 0,
+		Theme = { BackgroundColor3 = "Element", TextColor3 = "TextDim" },
+		Parent = card,
+	}, { Corner(6) })
+	clear.Activated:Connect(function()
+		window:ClearNotificationHistory()
+		ClosePopup()
+	end)
+	local list = Create("ScrollingFrame", {
+		Position = UDim2.fromOffset(6, 40),
+		Size = UDim2.new(1, -12, 0, listHeight),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 3,
+		CanvasSize = UDim2.fromOffset(0, #history * 50),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Theme = { ScrollBarImageColor3 = "Stroke" },
+		Parent = card,
+	}, { List(0) })
+	if #history == 0 then
+		Label({
+			Size = UDim2.new(1, 0, 0, 50),
+			Text = "Nothing yet",
+			TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Theme = { TextColor3 = "TextMuted" },
+			Parent = list,
+		})
+	end
+	for index, item in ipairs(history) do
+		local row = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 50),
+			BackgroundTransparency = 1,
+			LayoutOrder = index,
+			Parent = list,
+		})
+		local tile = Create("Frame", {
+			Position = UDim2.fromOffset(8, 10),
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundTransparency = 0.84,
+			Theme = { BackgroundColor3 = item.Color },
+			Parent = row,
+		}, { Corner(8) })
+		local icon, setColor = MakeIcon(tile, item.Icon, 15, 9, 1.6)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		setColor(Lib.Theme[item.Color], 0)
+		local hasText = item.Content ~= ""
+		Label({
+			Position = UDim2.fromOffset(46, hasText and 7 or 16),
+			Size = UDim2.new(1, -98, 0, 18),
+			Text = item.Title,
+			TextSize = 13,
+			FontFace = GetFont(W_SEMI),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = row,
+		})
+		Label({
+			Position = UDim2.fromOffset(46, 25),
+			Size = UDim2.new(1, -56, 0, 16),
+			Text = item.Content,
+			TextSize = 12,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Theme = { TextColor3 = "TextDim" },
+			Parent = row,
+		})
+		Label({
+			Position = UDim2.new(1, -50, 0, 7),
+			Size = UDim2.fromOffset(42, 18),
+			Text = item.Time,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Theme = { TextColor3 = "TextMuted" },
+			Parent = row,
+		})
+	end
+	local function place()
+		local factor = window._scale.Scale
+		scale.Scale = factor
+		local width = 290 * factor
+		local x = bell.AbsolutePosition.X + bell.AbsoluteSize.X - width
+		local screen = window._gui.AbsoluteSize
+		popup.Position = UDim2.fromOffset(math.clamp(x, 8, math.max(8, screen.X - width - 8)), bell.AbsolutePosition.Y + bell.AbsoluteSize.Y + 8)
+	end
+	self._historyPopup = popup
+	local follow
+	OpenPopup(popup, function()
+		follow:Disconnect()
+		popup:Destroy()
+	end, { bell })
+	place()
+	Tween(shadow, { ImageTransparency = 0.45 }, 0.2)
+	follow = RunService.RenderStepped:Connect(place)
+end
+
 function Window:Notify(opts, duration)
 	if type(opts) ~= "table" then
 		opts = { Content = tostring(opts), Duration = duration }
@@ -3968,6 +4320,7 @@ function Window:Notify(opts, duration)
 	end
 	local persist = opts.Persist == true or time <= 0 or time == math.huge
 	local content = opts.Content or opts.Description or opts.Text
+	self:_pushHistory(opts.Title or "Notification", content, opts.Icon or NOTIFY_ICONS[kind] or "info", colorKey)
 	local left = self._notifyLeft
 	local offscreen = left and UDim2.new(-1, -30, 0, 0) or UDim2.new(1, 30, 0, 0)
 
@@ -4209,13 +4562,13 @@ local PALETTE_ICONS = {
 	SubTab = "panels-top-left", Toggle = "toggle-right", Slider = "sliders-horizontal",
 	RangeSlider = "sliders-horizontal", Dropdown = "list", Button = "mouse-pointer-click",
 	KeyPicker = "keyboard", ColorPicker = "palette", Input = "pencil", Segmented = "layout-list",
-	ProgressBar = "gauge", Viewport = "box",
+	ProgressBar = "gauge", Viewport = "box", Stages = "activity",
 }
 local PALETTE_KINDS = {
 	Tab = "Tab", SubTab = "Page", KeyPicker = "Keybind", ColorPicker = "Colour",
 	RangeSlider = "Range", ProgressBar = "Progress", Segmented = "Picker", Viewport = "Preview",
 }
-local PALETTE_SKIP = { Label = true, Paragraph = true, Divider = true, Image = true }
+local PALETTE_SKIP = { Stats = true, Label = true, Paragraph = true, Divider = true, Image = true }
 local PALETTE_ROWS = 8
 
 -- every tab, page and element of the window, with a readable path
@@ -4722,6 +5075,10 @@ function Window:_jumpTo(item)
 		item.Sub:Select()
 	end
 	local owner = item.Owner
+	while owner and owner._owner do
+		owner:SetExpanded(true, true)
+		owner = owner._parent
+	end
 	if owner and owner.Tabbox and owner.Select then
 		owner:Select()
 	end
@@ -5133,46 +5490,21 @@ function Window:AddTab(a, b)
 	end
 
 	local button = Create("TextButton", {
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, 0, 0, 34),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 		LayoutOrder = self:_nextSidebarOrder(),
 		Parent = tab._pinned and self._pinnedHolder or self._tabHolder,
 	})
 	tab._button = button
-	-- the icon sits in a rounded tile that fills with the accent gradient when selected
-	local tileGlow = Create("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(28, 28),
-		BackgroundTransparency = 1,
-		ZIndex = 0,
-		Parent = button,
-	})
-	local tileHalo = MakeGlow(tileGlow, 6, 0, 8)
-	local tile = Create("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(28, 28),
-		Theme = { BackgroundColor3 = "Element" },
-		Parent = button,
-	}, { Corner(8) })
-	local tileStroke = Stroke("Stroke", 1, 0.2)
-	tileStroke.Parent = tile
-	local tileFill = Create("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Parent = tile,
-	}, { Corner(8) })
-	AccentFill(tileFill, 45)
-	local icon, setIconColor = MakeIcon(tile, tab.Icon, 15, 10, 1.6)
+	tab._treeOrder = self:_nextSidebarOrder()
+	local icon, setIconColor = MakeIcon(button, tab.Icon, 17, 11, 1.6)
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.ZIndex = 2
+	icon.Position = UDim2.new(0, 22, 0.5, 0)
 	local collapsed = window.SidebarCollapsed == true
 	local label = Label({
-		Position = UDim2.fromOffset(44, 0),
-		Size = UDim2.new(1, -50, 1, 0),
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -66, 1, 0),
 		Text = tab.Name,
 		TextSize = 14,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5191,27 +5523,25 @@ function Window:AddTab(a, b)
 		local time = instant and 0 or 0.22
 		local selected = window.ActiveTab == tab
 		local textColor = theme.TextDim
-		local iconColor = theme.TextMuted
-		local tileColor = theme.Element
+		local iconColor = theme.TextDim
 		if selected then
 			textColor = theme.Text
-			iconColor = theme.Knob
+			iconColor = theme.Accent
 		elseif tab._hover then
 			textColor = theme.TextDim:Lerp(theme.Text, 0.6)
-			iconColor = theme.TextDim
-			tileColor = theme.ElementHover
+			iconColor = textColor
 		end
 		Animate(label, { TextColor3 = textColor }, time)
-		Animate(tile, { BackgroundColor3 = tileColor }, time)
-		Animate(tileFill, { BackgroundTransparency = selected and 0 or 1 }, time)
-		Animate(tileStroke, { Transparency = selected and 1 or 0.2 }, time)
-		SetHalo(tileHalo, GlowAmount(selected, 0.45), time)
 		setIconColor(iconColor, time)
 	end
 	-- keep the pill on the active tab when the list moves (headings added, window resized)
 	Connect(window, button:GetPropertyChangedSignal("AbsolutePosition"), function()
 		if window.ActiveTab == tab then
 			local highlight = tab._pinned and window._pinnedHighlight or window._tabHighlight
+			if window._pillTween then
+				window._pillTween:Cancel()
+				window._pillTween = nil
+			end
 			highlight.Position = UDim2.fromOffset(12, window:_tabY(tab))
 		end
 	end)
@@ -5224,13 +5554,31 @@ function Window:AddTab(a, b)
 		Visible = false,
 		Parent = self._pages,
 	})
-	tab.SubBar = Create("Frame", {
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -36, 0, 34),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Parent = tab.Page,
-	})
+	if window.TopTabs then
+		-- sub-tabs live in the top bar and scroll sideways when they don't fit
+		tab.SubBar = Create("ScrollingFrame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, window._subBarX, 0.5, 0),
+			Size = UDim2.new(1, -window._subBarX - window._topRight - 8, 0, 36),
+			BackgroundTransparency = 1,
+			ScrollBarThickness = 0,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = AUTO_X,
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			Visible = false,
+			Parent = window._topbar,
+		}, { Padding(1, 1, 1, 1) })
+		-- the strip covers the top bar, so its empty part still drags the window
+		OnDrag(window, tab.SubBar, window._dragHandlers[1], window._dragHandlers[2])
+	else
+		tab.SubBar = Create("Frame", {
+			Position = UDim2.fromOffset(18, 0),
+			Size = UDim2.new(1, -36, 0, 34),
+			BackgroundTransparency = 1,
+			Visible = false,
+			Parent = tab.Page,
+		})
+	end
 	tab.SubHighlight = Create("Frame", {
 		Size = UDim2.fromOffset(0, 34),
 		Theme = { BackgroundColor3 = "Element" },
@@ -5244,7 +5592,8 @@ function Window:AddTab(a, b)
 		Parent = tab.SubHighlight,
 	}, { Corner(1) }), 90)
 	tab.SubList = Create("Frame", {
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(0, 34),
+		AutomaticSize = AUTO_X,
 		BackgroundTransparency = 1,
 		Parent = tab.SubBar,
 	}, { List(6, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center) })
@@ -5273,7 +5622,11 @@ function Window:AddTab(a, b)
 		tab._render(false)
 	end)
 	Connect(window, button.Activated, function()
-		window:SelectTab(tab)
+		if window.ActiveTab == tab and tab._tree and not window.SidebarCollapsed then
+			tab:_setTree(not tab.Expanded)
+		else
+			window:SelectTab(tab)
+		end
 	end)
 	AddHook(window, function()
 		tab._render(false)
@@ -5311,12 +5664,122 @@ function Tab:_snapHighlight(instant)
 		return
 	end
 	local window = self.Window
-	local offset = sub.Button.AbsolutePosition - self.SubBar.AbsolutePosition
+	local offset = sub.Button.AbsolutePosition - self.SubList.AbsolutePosition
 	local width = sub.Button.AbsoluteSize.X
 	Animate(self.SubHighlight, {
 		Position = UDim2.fromOffset(window:_unscale(offset.X), 0),
 		Size = UDim2.fromOffset(window:_unscale(width), 34),
 	}, instant and 0 or 0.35)
+end
+
+-- opens or folds the sub-tab list under a sidebar tab
+function Tab:_setTree(open, instant)
+	self.Expanded = open and true or false
+	local tree = self._tree
+	if not tree then
+		return
+	end
+	local shown = self.Expanded and not self.Window.SidebarCollapsed
+	self._treeChevron.Visible = not self.Window.SidebarCollapsed
+	self._setTreeChevron(self.Expanded)
+	self._treeToken = (self._treeToken or 0) + 1
+	local token = self._treeToken
+	if shown then
+		tree.Visible = true
+	end
+	Animate(tree, { Size = UDim2.new(1, 0, 0, shown and #self._treeRows * 30 + 2 or 0) }, instant and 0 or 0.28)
+	if not shown then
+		task.delay(instant and 0 or 0.28, function()
+			if token == self._treeToken then
+				tree.Visible = false
+			end
+		end)
+	end
+end
+
+function Tab:_addTreeRow(sub)
+	local tab, window = self, self.Window
+	if not window.SidebarTree then
+		return
+	end
+	if not self._tree then
+		self._treeRows = {}
+		self._tree = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			Visible = false,
+			ZIndex = 3,
+			LayoutOrder = self._treeOrder,
+			Parent = self._button.Parent,
+		})
+		Create("Frame", {
+			Position = UDim2.fromOffset(21, 2),
+			Size = UDim2.new(0, 1, 1, -6),
+			Theme = { BackgroundColor3 = "Stroke" },
+			Parent = self._tree,
+		})
+		self._treeList = Create("Frame", {
+			Position = UDim2.fromOffset(30, 1),
+			Size = UDim2.new(1, -31, 1, 0),
+			BackgroundTransparency = 1,
+			Parent = self._tree,
+		}, { List(2) })
+		self._treeChevron = Create("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Parent = self._button,
+		})
+		self._setTreeChevron = Chevron(self._treeChevron)
+	end
+	local row = Create("TextButton", {
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+		LayoutOrder = sub.Index,
+		Theme = { BackgroundColor3 = "Accent" },
+		Parent = self._treeList,
+	}, { Corner(7) })
+	local stroke = Create("UIStroke", { Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = row })
+	Bind(stroke, "Color", "Accent")
+	local icon, setIconColor = MakeIcon(row, sub.Icon, 14, 8, 1.5)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.new(0, 15, 0.5, 0)
+	local label = Label({
+		Position = UDim2.fromOffset(28, 0),
+		Size = UDim2.new(1, -34, 1, 0),
+		Text = sub.Name,
+		TextSize = 13,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Theme = {},
+		Parent = row,
+	})
+	table.insert(self._treeRows, row)
+
+	-- the row and the top-bar button always show the same state
+	local renderButton = sub._render
+	function sub._render(instant)
+		renderButton(instant)
+		local theme = Lib.Theme
+		local time = instant and 0 or 0.2
+		local selected = tab.ActiveSubTab == sub and window.ActiveTab == tab
+		Animate(row, { BackgroundTransparency = selected and 0.86 or 1 }, time)
+		Animate(stroke, { Transparency = selected and 0.5 or 1 }, time)
+		Animate(label, { TextColor3 = (selected or sub._hover) and theme.Text or theme.TextDim }, time)
+		setIconColor(selected and theme.Accent or theme.TextDim, time)
+	end
+	Connect(window, row.MouseEnter, function()
+		sub._hover = true
+		sub._render(false)
+	end)
+	Connect(window, row.MouseLeave, function()
+		sub._hover = false
+		sub._render(false)
+	end)
+	Connect(window, row.Activated, function()
+		window:SelectTab(tab)
+		sub:Select()
+	end)
+	self:_setTree(window.ActiveTab == self, true)
 end
 
 function Tab:_default()
@@ -5353,9 +5816,14 @@ function Tab:AddSubTab(a, b)
 	}, SubTab)
 
 	if not opts._implicit then
-		tab.SubBar.Visible = true
-		tab.SubPages.Position = UDim2.fromOffset(0, 46)
-		tab.SubPages.Size = UDim2.new(1, 0, 1, -46)
+		tab._hasSubTabs = true
+		if window.TopTabs then
+			window:_syncTopbar()
+		else
+			tab.SubBar.Visible = true
+			tab.SubPages.Position = UDim2.fromOffset(0, 46)
+			tab.SubPages.Size = UDim2.new(1, 0, 1, -46)
+		end
 
 		local button = Create("TextButton", {
 			Size = UDim2.fromOffset(0, 34),
@@ -5417,6 +5885,7 @@ function Tab:AddSubTab(a, b)
 				tab:_snapHighlight(true)
 			end
 		end)
+		tab:_addTreeRow(sub)
 		AddHook(window, function()
 			sub._render(false)
 		end)
@@ -5530,6 +5999,16 @@ function SubTab:Select(instant)
 		self._render(instant)
 	end
 	tab:_snapHighlight(instant)
+	if self.Button and self.Window.TopTabs then
+		-- keep the selected sub-tab in view when the row scrolls
+		local bar, window = tab.SubBar, self.Window
+		local x = window:_unscale(self.Button.AbsolutePosition.X - tab.SubList.AbsolutePosition.X)
+		local width, view = window:_unscale(self.Button.AbsoluteSize.X), window:_unscale(bar.AbsoluteSize.X)
+		local canvas = bar.CanvasPosition.X
+		if x < canvas or x + width > canvas + view then
+			Animate(bar, { CanvasPosition = Vector2.new(math.max(0, x - (view - width) / 2), 0) }, instant and 0 or 0.3)
+		end
+	end
 	if not instant then
 		tab.SubCover.BackgroundTransparency = 0
 		Tween(tab.SubCover, { BackgroundTransparency = 1 }, 0.3)
@@ -5652,71 +6131,80 @@ function SubTab:AddSection(a, b)
 		_order = 0,
 	}, Section)
 
-	local frame = BuildSectionFrame(self, column, #self.Sections + 1)
-	frame.Name = name
-	local description = opts.Description
-	local headerHeight = description and 56 or 42
-
-	local header = Create("Frame", { Size = UDim2.new(1, 0, 0, headerHeight), BackgroundTransparency = 1, Parent = frame })
-	local icon, setIconColor = MakeIcon(header, opts.Icon or opts.IconName, 14, 11, 2)
-	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.new(0, 16, 0, 21)
+	-- a title chip with the card under it
+	local frame = Create("Frame", {
+		Name = name,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = AUTO_Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = #self.Sections + 1,
+		Parent = column,
+	}, { List(6) })
+	local chip = Create("TextButton", {
+		Name = "Title",
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = AUTO_X,
+		LayoutOrder = 1,
+		Theme = { BackgroundColor3 = "Section" },
+		Parent = frame,
+	}, {
+		Corner(8),
+		Padding(0, 12, 0, 11),
+		List(8, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center),
+	})
+	Stroke().Parent = chip
+	local icon, setIconColor = MakeIcon(chip, opts.Icon or opts.IconName, 15, 10, 1.8)
+	icon.LayoutOrder = 1
 	setIconColor(Lib.Theme.Accent, 0)
 	AddHook(self.Window, function()
 		setIconColor(Lib.Theme.Accent, 0.3)
 	end)
-	local upper = Lib.UppercaseHeaders ~= false
+	local upper = Lib.UppercaseHeaders == true
 	section._headerLabel = Label({
-		Position = UDim2.fromOffset(38, 12),
-		Size = UDim2.new(1, -50, 0, 18),
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = AUTO_X,
 		Text = HeaderText(name),
 		FontFace = GetFont(upper and W_BOLD or W_SEMI),
 		TextSize = upper and 12 or 14,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Theme = { TextColor3 = upper and "TextDim" or "Text" },
-		Parent = header,
+		LayoutOrder = 2,
+		Parent = chip,
 	})
+	local card = BuildSectionFrame(self, frame, 2)
+	local description = opts.Description
 	if description then
 		section._descriptionLabel = Label({
-			Position = UDim2.fromOffset(38, 30),
-			Size = UDim2.new(1, -50, 0, 14),
+			Position = UDim2.fromOffset(16, 10),
+			Size = UDim2.new(1, -32, 0, 16),
 			Text = tostring(description),
 			TextSize = 12,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Theme = { TextColor3 = "TextDim" },
-			Parent = header,
+			Parent = card,
 		})
 	end
-	section._headerLine = Create("Frame", {
-		Position = UDim2.new(0, 16, 1, -1),
-		Size = UDim2.new(1, -32, 0, 1),
-		BackgroundTransparency = 0.5,
-		Theme = { BackgroundColor3 = "Stroke" },
-		Parent = header,
-	})
-
 	section.Frame = frame
-	section.Body = BuildBody(frame, headerHeight + 4, self.Window)
-	section._headerHeight = headerHeight
-	section._bodyTop = headerHeight + 4
+	section._card = card
+	section._bodyTop = description and 32 or 10
+	section.Body = BuildBody(card, section._bodyTop, self.Window)
 	section.Collapsed = false
 
-	-- Collapsible = true (or RebornUI.CollapsibleGroupboxes) lets the header fold the groupbox
+	-- Collapsible = true (or RebornUI.CollapsibleGroupboxes) lets the title chip fold the card
 	local collapsible = opts.Collapsible
 	if collapsible == nil then
 		collapsible = Lib.CollapsibleGroupboxes == true or opts.Collapsed == true
 	end
 	if collapsible then
 		section.Collapsible = true
-		local hit = Create("TextButton", {
-			Size = UDim2.fromScale(1, 1),
+		local slot = Create("Frame", {
+			Size = UDim2.fromOffset(12, 30),
 			BackgroundTransparency = 1,
-			ZIndex = 2,
-			Parent = header,
+			LayoutOrder = 3,
+			Parent = chip,
 		})
-		section._setChevron = Chevron(header)
+		section._setChevron = Chevron(slot)
+		slot:GetChildren()[1].Position = UDim2.fromScale(1, 0.5)
 		section._setChevron(true)
-		Connect(self.Window, hit.Activated, function()
+		Connect(self.Window, chip.Activated, function()
 			section:SetCollapsed(not section.Collapsed)
 		end)
 		if opts.Collapsed then
@@ -5889,7 +6377,7 @@ end
 for _, method in ipairs({
 	"AddToggle", "AddCheckbox", "AddSlider", "AddDropdown", "AddButton", "AddKeybind", "AddKeyPicker",
 	"AddColorPicker", "AddInput", "AddTextbox", "AddLabel", "AddParagraph", "AddDivider", "AddViewport",
-	"AddKeyBox", "AddProgressBar", "AddRangeSlider", "AddSegmented", "AddImage",
+	"AddKeyBox", "AddProgressBar", "AddRangeSlider", "AddSegmented", "AddImage", "AddStages", "AddStats",
 }) do
 	Tab[method] = function(self, ...)
 		local section = self:_section()
@@ -5916,14 +6404,11 @@ function Section:SetCollapsed(collapsed, instant)
 	end
 	self.Collapsed = collapsed
 	self._setChevron(not collapsed)
-	if self._headerLine then
-		self._headerLine.Visible = not collapsed
-	end
-	local frame, body, window = self.Frame, self.Body, self.Window
+	local frame, body, window = self._card, self.Body, self.Window
 	self._foldToken = (self._foldToken or 0) + 1
 	local token = self._foldToken
 	local function settle()
-		body.Visible = not collapsed
+		frame.Visible = not collapsed
 		frame.ClipsDescendants = false
 		frame.AutomaticSize = AUTO_Y
 		frame.Size = UDim2.new(1, 0, 0, 0)
@@ -5933,15 +6418,15 @@ function Section:SetCollapsed(collapsed, instant)
 		return self
 	end
 	frame.AutomaticSize = Enum.AutomaticSize.None
-	frame.Size = UDim2.new(1, 0, 0, window:_unscale(frame.AbsoluteSize.Y))
+	frame.Size = UDim2.new(1, 0, 0, frame.Visible and window:_unscale(frame.AbsoluteSize.Y) or 0)
 	frame.ClipsDescendants = true
-	body.Visible = true
+	frame.Visible = true
 	task.spawn(function()
 		RunService.Heartbeat:Wait()
 		if token ~= self._foldToken then
 			return
 		end
-		local goal = collapsed and self._headerHeight or (self._bodyTop + window:_unscale(body.AbsoluteSize.Y))
+		local goal = collapsed and 0 or (self._bodyTop + window:_unscale(body.AbsoluteSize.Y))
 		Tween(frame, { Size = UDim2.new(1, 0, 0, goal) }, 0.3)
 		task.wait(0.31)
 		if token == self._foldToken then
@@ -6009,6 +6494,9 @@ function Section:_register(object, frame, hoverTarget)
 	frame.Visible = object.Visible ~= false
 	table.insert(self.Elements, { Frame = frame, Object = object, Section = self })
 	self:_addDivider(object, frame)
+	if object.Help and object._titleLabel then
+		self:_addHelp(object._titleLabel, tostring(object.Help))
+	end
 	local descLabel = object._descLabel
 	if object.Tooltip or object.DisabledTooltip or descLabel then
 		self.Window:_attachTooltip(hoverTarget or frame, function()
@@ -6035,6 +6523,37 @@ function Section:_register(object, frame, hoverTarget)
 		end
 	end
 	return object
+end
+
+-- a small "?" right after a label; hovering it shows the help text (Help = "...")
+function Section:_addHelp(label, text)
+	local window = self.Window
+	local top = label.TextYAlignment == Enum.TextYAlignment.Top
+	-- an invisible copy of the text is as wide as the label, so the icon sits right behind it
+	local sizer = Label({
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = AUTO_X,
+		Text = label.Text,
+		TextSize = label.TextSize,
+		TextTransparency = 1,
+		Theme = {},
+		Parent = label,
+	})
+	local icon = Create("TextButton", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 7, top and 0 or 0.5, top and 8 or 0),
+		Size = UDim2.fromOffset(15, 15),
+		Text = "?",
+		TextSize = 10,
+		FontFace = GetFont(W_BOLD),
+		ZIndex = 3,
+		Theme = { BackgroundColor3 = "Element", TextColor3 = "TextDim" },
+		Parent = sizer,
+	}, { Corner(5) })
+	window:_attachTooltip(icon, text)
+	Connect(window, label:GetPropertyChangedSignal("Text"), function()
+		sizer.Text = label.Text
+	end)
 end
 
 -- the grey line under an element's label (Description = "...")
@@ -6094,7 +6613,7 @@ function Section:_row(text, height, labelOffset, description)
 		Parent = row,
 	}, { List(8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center) })
 	local window = self.Window
-	Connect(window, addons:GetPropertyChangedSignal("AbsoluteSize"), function()
+	local function fit()
 		local width = -(window:_unscale(addons.AbsoluteSize.X) + 10 + offset)
 		if descLabel then
 			label.Size = UDim2.new(1, width, 0, 18)
@@ -6102,8 +6621,133 @@ function Section:_row(text, height, labelOffset, description)
 		else
 			label.Size = UDim2.new(1, width, 1, 0)
 		end
+	end
+	Connect(window, addons:GetPropertyChangedSignal("AbsoluteSize"), fit)
+	-- moves the label right (makes room for the fold arrow of nested settings)
+	local function setOffset(value)
+		offset = value
+		label.Position = UDim2.fromOffset(offset, description and 4 or 0)
+		if descLabel then
+			descLabel.Position = UDim2.fromOffset(offset, 22)
+		end
+		fit()
+	end
+	return holder, row, label, addons, descLabel, setOffset
+end
+
+-- settings nested under a toggle: indented, with a guide line, folded by an arrow
+local function BuildNested(section, owner, holder, row, opts)
+	local window = section.Window
+	local group: any = setmetatable({
+		SubTab = section.SubTab,
+		Window = window,
+		Name = owner.Text,
+		NameLower = string.lower(owner.Text),
+		Elements = section.Elements,
+		Hidden = false,
+		Frame = section.Frame,
+		_order = 0,
+		_owner = owner,
+		_parent = section,
+	}, Section)
+	group._auto = opts.Auto ~= false
+	group.Expanded = opts.Expanded
+	if group.Expanded == nil then
+		group.Expanded = not group._auto or owner.Value == true
+	end
+
+	local clip = Create("Frame", {
+		Size = UDim2.new(1, 8, 0, 0),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		LayoutOrder = 50,
+		Parent = holder,
+	})
+	Create("Frame", {
+		Position = UDim2.fromOffset(5, 2),
+		Size = UDim2.new(0, 1, 1, -8),
+		Theme = { BackgroundColor3 = "Stroke" },
+		Parent = clip,
+	})
+	local body = Create("Frame", {
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -28, 0, 0),
+		AutomaticSize = AUTO_Y,
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = clip,
+	}, { List(window.Layout == "List" and 6 or 2), Padding(0, 0, 4, 0) })
+	group.Body = body
+
+	local arrow = Create("TextButton", {
+		Size = UDim2.new(0, 18, 1, 0),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		Parent = row,
+	})
+	local setChevron = Chevron(arrow)
+	arrow:GetChildren()[1].Position = UDim2.new(0, 12, 0.5, 0)
+
+	local token, moving, shown = 0, false, false
+	local function fullSize()
+		return UDim2.new(1, 8, 0, window:_unscale(body.AbsoluteSize.Y))
+	end
+	local function show(open, instant)
+		if open == shown then
+			return
+		end
+		shown = open
+		token = token + 1
+		local mine = token
+		moving = true
+		setChevron(open)
+		if open then
+			body.Visible = true
+			task.spawn(function()
+				RunService.Heartbeat:Wait() -- let the rows lay out so the height is known
+				if mine ~= token then
+					return
+				end
+				Animate(clip, { Size = fullSize() }, instant and 0 or 0.28)
+				if not instant then
+					task.wait(0.3)
+				end
+				if mine == token and clip.Parent then
+					moving = false
+					clip.Size = fullSize()
+				end
+			end)
+		else
+			Animate(clip, { Size = UDim2.new(1, 8, 0, 0) }, instant and 0 or 0.24)
+			task.delay(instant and 0 or 0.25, function()
+				if mine == token then
+					moving = false
+					body.Visible = false
+				end
+			end)
+		end
+	end
+	Connect(window, body:GetPropertyChangedSignal("AbsoluteSize"), function()
+		if shown and not moving then
+			clip.Size = fullSize()
+		end
 	end)
-	return holder, row, label, addons, descLabel
+
+	function group:SetExpanded(open, instant)
+		self.Expanded = open and true or false
+		show(self.Expanded or self._peeked == true, instant)
+		return self
+	end
+	-- the search opens folded settings while they match
+	function group:_peek(open)
+		self._peeked = open
+		show(self.Expanded or open, true)
+	end
+	Connect(window, arrow.Activated, function()
+		group:SetExpanded(not group.Expanded)
+	end)
+	group:SetExpanded(group.Expanded, true)
+	return group
 end
 
 --==============================================================================
@@ -6122,33 +6766,34 @@ local function BuildToggle(section, idx, opts, checkbox)
 	toggle._panelOrder = 1
 	toggle._pickers = {}
 
-	local holder, row, label, addons, descLabel = section:_row(toggle.Text, 30, checkbox and 28 or 0, opts.Description)
+	local holder, row, label, addons, descLabel, setOffset = section:_row(toggle.Text, 30, 0, opts.Description)
 	toggle._descLabel = descLabel
+	toggle._titleLabel = label
 
 	local renderVisual
 	if checkbox then
 		local slot = Create("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 0, 0.5, 0),
-			Size = UDim2.fromOffset(18, 18),
+			Size = UDim2.fromOffset(20, 20),
 			BackgroundTransparency = 1,
-			Parent = row,
+			LayoutOrder = 1000,
+			Parent = addons,
 		})
-		local glow = MakeGlow(slot, 5, 1, 5)
+		local glow = MakeGlow(slot, 5, 1, 6)
 		local box = Create("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 2,
 			Parent = slot,
-		}, { Corner(5) })
+		}, { Corner(6) })
 		local boxStroke = Create("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = box })
 		local boxFill = Create("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Parent = box,
-		}, { Corner(5) })
+		}, { Corner(6) })
 		AccentFill(boxFill, 45)
 		local check = Create("Frame", {
-			Size = UDim2.fromScale(1, 1),
+			Position = UDim2.fromOffset(1, 1),
+			Size = UDim2.fromOffset(18, 18),
 			BackgroundTransparency = 1,
 			ZIndex = 2,
 			Parent = box,
@@ -6252,11 +6897,24 @@ local function BuildToggle(section, idx, opts, checkbox)
 			end
 		end
 		self._render(false)
+		if self.Group and self.Group._auto then
+			self.Group:SetExpanded(self.Value)
+		end
 		if not silent then
 			self:_emit(self.Value)
 		end
 		RefreshKeybindList()
 		return self
+	end
+
+	-- toggle:AddGroup() -> a group nested under the toggle that takes every Add... element.
+	-- It opens and folds with the toggle; Auto = false leaves it to the arrow.
+	function toggle:AddGroup(groupOpts)
+		if not self.Group then
+			setOffset(20)
+			self.Group = BuildNested(section, self, holder, row, groupOpts or {})
+		end
+		return self.Group
 	end
 
 	function toggle:Toggle()
@@ -6336,7 +6994,12 @@ end
 
 function Section:AddToggle(a, b)
 	local idx, opts = ParseArgs(a, b)
-	return BuildToggle(self, idx, opts, Lib.ForceCheckbox == true or opts.Checkbox == true)
+	-- Checkbox = true / false picks the look for one toggle; ForceCheckbox is the default
+	local checkbox = opts.Checkbox
+	if checkbox == nil then
+		checkbox = Lib.ForceCheckbox == true
+	end
+	return BuildToggle(self, idx, opts, checkbox == true)
 end
 
 function Section:AddCheckbox(a, b)
@@ -6441,8 +7104,15 @@ function Section:AddSlider(a, b)
 		Position = UDim2.fromScale(0, 0.5),
 		Size = UDim2.fromOffset(12, 12),
 		ZIndex = 4,
-		Theme = { BackgroundColor3 = "Knob" },
+		Theme = { BackgroundColor3 = "Accent" },
 		Parent = track,
+	}, { Round() })
+	Create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -4, 1, -4),
+		Theme = { BackgroundColor3 = "Section" },
+		Parent = knob,
 	}, { Round() })
 	local glow = Create("UIStroke", { Thickness = 4, Transparency = 1, Parent = knob })
 	Bind(glow, "Color", "Accent")
@@ -6588,6 +7258,7 @@ function Section:AddSlider(a, b)
 
 	slider._render(true)
 	RegisterIdx(slider, "Options")
+	slider._titleLabel = title
 	return self:_register(slider, holder, hit)
 end
 
@@ -7336,6 +8007,7 @@ function Section:AddDropdown(a, b)
 
 	build()
 	RegisterIdx(dropdown, "Options")
+	dropdown._titleLabel = title
 	return self:_register(dropdown, holder, box)
 end
 
@@ -7566,8 +8238,9 @@ function Section:AddKeybind(a, b)
 	local idx, opts = ParseArgs(a, b)
 	local holder, row, label, addons, descLabel = self:_row(opts.Text or opts.Name or "Keybind", 30, 0, opts.Description)
 	Bind(label, "TextColor3", "Text")
-	local picker = BuildKeyPicker(self.Window, addons, idx, opts, 1, nil, false)
+	local picker: any = BuildKeyPicker(self.Window, addons, idx, opts, 1, nil, false)
 	picker._descLabel = descLabel
+	picker._titleLabel = label
 	picker._setText = function(text)
 		label.Text = text
 	end
@@ -7591,8 +8264,9 @@ function Section:AddColorPicker(a, b)
 	local idx, opts = ParseArgs(a, b)
 	local holder, row, label, addons, descLabel = self:_row(opts.Text or opts.Name or "Color", 30, 0, opts.Description)
 	Bind(label, "TextColor3", "Text")
-	local picker = BuildColorPicker(self.Window, addons, holder, idx, opts, 1, 2)
+	local picker: any = BuildColorPicker(self.Window, addons, holder, idx, opts, 1, 2)
 	picker._descLabel = descLabel
+	picker._titleLabel = label
 	table.insert(picker._anchors, row)
 	picker._setText = function(text)
 		label.Text = text
@@ -7746,6 +8420,7 @@ function Section:AddInput(a, b)
 
 	input._render(true)
 	RegisterIdx(input, "Options")
+	input._titleLabel = title
 	return self:_register(input, holder, box)
 end
 Section.AddTextbox = Section.AddInput
@@ -8106,7 +8781,332 @@ function Section:AddProgressBar(a, b)
 	end)
 	bar._render(true)
 	RegisterIdx(bar, "Options")
+	bar._titleLabel = title
 	return self:_register(bar, holder)
+end
+
+-------------------------------------------------------------------- Stages (Ready > Cast > Lure > Reel > Caught)
+-- Value is the current stage number. 0 = not started, #Stages + 1 = all complete.
+function Section:AddStages(a, b)
+	local idx, opts = ParseArgs(a, b)
+	local window = self.Window
+	local stages: any = NewElement("Stages", idx, opts)
+	stages.Stages = opts.Stages or opts.Values or {}
+	local titleText = opts.Text or opts.Name or opts.Title
+	local top = titleText and 36 or 8
+
+	local function toIndex(value)
+		if type(value) == "string" then
+			return table.find(stages.Stages, value)
+		end
+		value = tonumber(value)
+		return value and math.clamp(math.floor(value), 0, #stages.Stages + 1) or nil
+	end
+	stages.Value = toIndex(opts.Default) or 1
+
+	local holder = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, top + 68),
+		BackgroundTransparency = 1,
+		LayoutOrder = self:_nextOrder(),
+		Parent = self.Body,
+	})
+	local panel = Create("Frame", {
+		Position = UDim2.fromOffset(0, 3),
+		Size = UDim2.new(1, 0, 1, -6),
+		Theme = { BackgroundColor3 = "Background" },
+		Parent = holder,
+	}, { Corner(8) })
+	Stroke("Stroke", 1, 0.4).Parent = panel
+	local title, chip
+	if titleText then
+		local icon, setIconColor = MakeIcon(panel, opts.Icon or "activity", 15, 9, 1.6)
+		icon.Position = UDim2.fromOffset(12, 10)
+		setIconColor(Lib.Theme.Accent, 0)
+		AddHook(window, function()
+			setIconColor(Lib.Theme.Accent, 0.3)
+		end)
+		title = Label({
+			Position = UDim2.fromOffset(34, 8),
+			Size = UDim2.new(1, -130, 0, 20),
+			Text = stages.Text,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = panel,
+		})
+		-- the name of the current stage
+		chip = Create("TextLabel", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 8),
+			Size = UDim2.fromOffset(0, 20),
+			AutomaticSize = AUTO_X,
+			TextSize = 11,
+			FontFace = GetFont(W_SEMI),
+			Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },
+			Parent = panel,
+		}, { Corner(6), Padding(0, 8, 0, 8) })
+	end
+	local strip = Create("Frame", {
+		Position = UDim2.fromOffset(4, top),
+		Size = UDim2.new(1, -8, 0, 56),
+		BackgroundTransparency = 1,
+		Parent = panel,
+	})
+	local nodes = {}
+
+	local function build()
+		for _, child in ipairs(strip:GetChildren()) do
+			child:Destroy()
+		end
+		nodes = {}
+		local count = #stages.Stages
+		for index, name in ipairs(stages.Stages) do
+			local center = (index - 0.5) / count
+			local node: any = {}
+			node.Circle = Create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(center, 0, 0, 16),
+				Size = UDim2.fromOffset(22, 22),
+				ZIndex = 2,
+				BackgroundColor3 = Lib.Theme.Element,
+				Parent = strip,
+			}, { Round() })
+			node.Stroke = Create("UIStroke", { Color = Lib.Theme.Stroke, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = node.Circle })
+			node.Fill = Create("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Parent = node.Circle,
+			}, { Round() })
+			AccentFill(node.Fill, 45)
+			node.Number = Label({
+				Size = UDim2.fromScale(1, 1),
+				Text = tostring(index),
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 2,
+				Theme = { TextColor3 = "TextMuted" },
+				Parent = node.Circle,
+			})
+			node.Dot = Create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(0, 0),
+				ZIndex = 2,
+				Parent = node.Circle,
+			}, { Round() })
+			AccentFill(node.Dot, 45)
+			node.Check, node.SetCheck = MakeIcon(node.Circle, "check", 13, 6, 2)
+			node.Check.AnchorPoint = Vector2.new(0.5, 0.5)
+			node.Check.Position = UDim2.fromScale(0.5, 0.5)
+			node.Check.ZIndex = 3
+			-- outer ring around the current stage
+			local ring = Create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.new(1, 7, 1, 7),
+				BackgroundTransparency = 1,
+				Parent = node.Circle,
+			}, { Round() })
+			node.Ring = Create("UIStroke", { Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = ring })
+			Bind(node.Ring, "Color", "Accent")
+			node.Label = Label({
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(center, 0, 0, 34),
+				Size = UDim2.new(1 / count, -2, 0, 16),
+				Text = tostring(name),
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Theme = {},
+				Parent = strip,
+			})
+			if index < count then
+				local line = Create("Frame", {
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(center, 16, 0, 16),
+					Size = UDim2.new(1 / count, -32, 0, 2),
+					Theme = { BackgroundColor3 = "Stroke" },
+					Parent = strip,
+				}, { Round() })
+				node.Line = Create("Frame", { Size = UDim2.fromScale(0, 1), Parent = line }, { Round() })
+				AccentFill(node.Line, 0)
+			end
+			nodes[index] = node
+		end
+	end
+
+	function stages._render(instant)
+		local theme = Lib.Theme
+		local time = instant and 0 or 0.3
+		for index, node in ipairs(nodes) do
+			local done = index < stages.Value
+			local current = index == stages.Value
+			Animate(node.Circle, { BackgroundColor3 = theme.Element }, time)
+			Animate(node.Fill, { BackgroundTransparency = done and 0 or 1 }, time)
+			Animate(node.Stroke, { Color = current and theme.Accent or theme.Stroke, Transparency = done and 1 or 0 }, time)
+			Animate(node.Ring, { Transparency = current and 0.55 or 1 }, time)
+			Animate(node.Dot, { Size = current and UDim2.fromOffset(8, 8) or UDim2.fromOffset(0, 0) }, time)
+			node.Number.Visible = not done and not current
+			node.Check.Visible = done
+			node.SetCheck(theme.Knob, 0)
+			Animate(node.Label, { TextColor3 = current and theme.Text or (done and theme.TextDim or theme.TextMuted) }, time)
+			if node.Line then
+				Animate(node.Line, { Size = UDim2.fromScale(done and 1 or 0, 1) }, time)
+			end
+		end
+		if chip then
+			local name = stages.Stages[stages.Value]
+			chip.Text = name and tostring(name) or (stages.Value > #nodes and "Done" or "Waiting")
+		end
+	end
+
+	function stages._setText(text)
+		if title then
+			title.Text = text
+		end
+	end
+
+	-- SetValue(3) | SetValue("Reel")
+	function stages:SetValue(value, silent)
+		local index = toIndex(value)
+		if not index then
+			return self
+		end
+		local changed = index ~= self.Value
+		self.Value = index
+		SyncFlag(self)
+		self._render(false)
+		if changed and not silent then
+			self:_emit(index)
+		end
+		return self
+	end
+	stages.SetStage = stages.SetValue
+
+	function stages:GetStage()
+		return self.Stages[self.Value]
+	end
+
+	function stages:Next()
+		return self:SetValue(self.Value + 1)
+	end
+
+	function stages:Complete()
+		return self:SetValue(#self.Stages + 1)
+	end
+
+	function stages:Reset()
+		return self:SetValue(1)
+	end
+
+	function stages:SetStages(list)
+		self.Stages = list or {}
+		self.Value = toIndex(self.Value) or 1
+		SyncFlag(self)
+		build()
+		self._render(true)
+		return self
+	end
+
+	build()
+	AddHook(window, function()
+		stages._render(false)
+	end)
+	stages._render(true)
+	RegisterIdx(stages, "Options")
+	return self:_register(stages, holder)
+end
+
+-------------------------------------------------------------------- Stats (a grid of name / value cards)
+-- AddStats({ Columns = 3, Stats = { { Name = "Cash", Value = 3030, Accent = true }, { "Level", 9 } } })
+function Section:AddStats(a, b)
+	local idx, opts = ParseArgs(a, b)
+	local stats: any = NewElement("Stats", idx, opts)
+	local columns = math.max(1, math.floor(tonumber(opts.Columns) or 3))
+	stats.Value = {}
+	local cards = {}
+	local count = 0
+	local gap = 6
+
+	local holder = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = AUTO_Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = self:_nextOrder(),
+		Parent = self.Body,
+	}, {
+		Padding(3, 0, 3, 0),
+		Create("UIGridLayout", {
+			CellPadding = UDim2.fromOffset(gap, gap),
+			CellSize = UDim2.new(1 / columns, -math.ceil(gap * (columns - 1) / columns) - 1, 0, 50),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	-- adds a card, or updates the one with the same name
+	function stats:AddStat(info)
+		local name = tostring(info.Name or info[1] or "Stat")
+		local value = info.Value
+		if value == nil then
+			value = info[2]
+		end
+		if not cards[name] then
+			count = count + 1
+			local card = Create("Frame", {
+				LayoutOrder = count,
+				Theme = { BackgroundColor3 = "Background" },
+				Parent = holder,
+			}, { Corner(8) })
+			Stroke("Stroke", 1, 0.4).Parent = card
+			Label({
+				Position = UDim2.fromOffset(10, 7),
+				Size = UDim2.new(1, -16, 0, 14),
+				Text = name,
+				TextSize = 11,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Theme = { TextColor3 = "TextDim" },
+				Parent = card,
+			})
+			local color = info.Color
+			local themed = typeof(color) ~= "Color3"
+			local label = Label({
+				Position = UDim2.fromOffset(10, 23),
+				Size = UDim2.new(1, -16, 0, 18),
+				TextSize = 15,
+				FontFace = GetFont(W_SEMI),
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Theme = themed and { TextColor3 = color or (info.Accent and "Accent" or "Text") } or {},
+				Parent = card,
+			})
+			if not themed then
+				label.TextColor3 = color
+			end
+			cards[name] = label
+		end
+		cards[name].Text = value == nil and "-" or tostring(value)
+		self.Value[name] = value
+		return self
+	end
+
+	-- Set("Cash", 3030)
+	function stats:Set(name, value)
+		return self:AddStat({ Name = name, Value = value })
+	end
+
+	-- SetValue({ Cash = 3030, Level = 9 }) | SetValue("Cash", 3030)
+	function stats:SetValue(values, value)
+		if type(values) ~= "table" then
+			return self:Set(values, value)
+		end
+		for name, item in pairs(values) do
+			self:Set(name, item)
+		end
+		return self
+	end
+
+	for _, info in ipairs(opts.Stats or opts.Items or {}) do
+		stats:AddStat(info)
+	end
+	RegisterIdx(stats, "Options")
+	return self:_register(stats, holder)
 end
 
 -------------------------------------------------------------------- Range slider (two handles)
@@ -8227,8 +9227,15 @@ function Section:AddRangeSlider(a, b)
 			Position = UDim2.fromScale(0, 0.5),
 			Size = UDim2.fromOffset(12, 12),
 			ZIndex = 4,
-			Theme = { BackgroundColor3 = "Knob" },
+			Theme = { BackgroundColor3 = "Accent" },
 			Parent = track,
+		}, { Round() })
+		Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -4, 1, -4),
+			Theme = { BackgroundColor3 = "Section" },
+			Parent = knob,
 		}, { Round() })
 		local glow = Create("UIStroke", { Thickness = 4, Transparency = 1, Parent = knob })
 		Bind(glow, "Color", "Accent")
@@ -8380,6 +9387,7 @@ function Section:AddRangeSlider(a, b)
 	end)
 	range._render(true)
 	RegisterIdx(range, "Options")
+	range._titleLabel = title
 	return self:_register(range, holder, hit)
 end
 
@@ -8620,6 +9628,7 @@ function Section:AddSegmented(a, b)
 	end)
 	seg._render(true)
 	RegisterIdx(seg, "Options")
+	seg._titleLabel = title
 	return self:_register(seg, holder, bar)
 end
 
@@ -9454,23 +10463,6 @@ function RebornUI:AddConfigManager(target, opts)
 end
 
 -------------------------------------------------------------------- Watermark
-local function GetPing()
-	local stats: any = Stats
-	local ok, value = pcall(function()
-		return stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-	end)
-	if ok and type(value) == "number" then
-		return value
-	end
-	local ok2, network = pcall(function()
-		return LocalPlayer:GetNetworkPing()
-	end)
-	if ok2 and type(network) == "number" then
-		return network * 2000
-	end
-	return nil
-end
-
 -- RebornUI:AddWatermark({ Title, TitleAccent, ShowFPS, ShowPing, ShowTime, ShowUser, Text, Position })
 function RebornUI:AddWatermark(opts)
 	if type(opts) == "string" then
@@ -10014,7 +11006,7 @@ return Lib
 end)()
 
 --==============================================================================
--- RebornUI demo (v2.2)
+-- RebornUI demo (v2.3)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
@@ -10043,7 +11035,7 @@ local Window = RebornUI:CreateWindow({
 	UserSubtitle = "Premium: Yes",
 	ToggleKey = Enum.KeyCode.RightShift,
 	NotifySide = "Right",
-	Size = Vector2.new(740, 520),
+	Size = Vector2.new(860, 590),
 	Layout = "Columns", -- try "List": one column of full-width rows
 	LoadingScreen = { Duration = 1.4 }, -- short animated splash before the menu opens
 })
@@ -10113,8 +11105,25 @@ Prediction:AddParagraph({
 	Content = "Everything in this demo only prints to the output. Hook your own logic into the callbacks, or read <b>Toggles.X.Value</b> / <b>Options.X.Value</b>.",
 })
 
-local Farm = Autofarm:AddLeftGroupbox({ Name = "Autofarm", Description = "Example of a groupbox description", IconName = "bot" })
-Farm:AddToggle("Farm_Enabled", { Text = "Enabled" })
+local Farm = Autofarm:AddLeftGroupbox("Autofarm", "bot")
+-- settings nested under a toggle: they open with it, or with the arrow
+local FarmOptions = Farm:AddToggle("Farm_Enabled", {
+	Text = "Auto Farm",
+	Default = true,
+	Help = "Runs the demo stages on the right",
+}):AddGroup()
+FarmOptions:AddDropdown("Farm_Method", {
+	Text = "Method",
+	Help = "How the farm moves between targets",
+	Values = { "Walk", "Tween", "Teleport" },
+	Default = "Tween",
+})
+FarmOptions:AddToggle("Farm_Perfect", { Text = "Always Perfect", Default = true })
+FarmOptions:AddSlider("Farm_Power", { Text = "Power", Min = 0, Max = 100, Default = 100, Suffix = "%" })
+FarmOptions:AddSlider("Farm_Delay", { Text = "Stage delay", Min = 0.2, Max = 3, Rounding = 1, Default = 1, Suffix = "s" })
+local SellOptions = Farm:AddToggle("Farm_Sell", { Text = "Auto Sell" }):AddGroup()
+SellOptions:AddSlider("Farm_SellAt", { Text = "Sell at", Min = 1, Max = 100, Default = 50, Suffix = " items" })
+SellOptions:AddToggle("Farm_KeepRare", { Text = "Keep Rare Items", Default = true })
 Farm:AddDropdown("Farm_Targets", {
 	Text = "Targets",
 	Values = { "Bandits", "Wolves", "Guards", "Bosses" },
@@ -10129,6 +11138,55 @@ Farm:AddDropdown("Farm_Targets", {
 	end,
 })
 Farm:AddDropdown("Farm_Player", { Text = "Follow Player", SpecialType = "Player", ExcludeLocalPlayer = true, AllowNull = true, Searchable = true })
+
+local FarmProgress = Autofarm:AddRightGroupbox("Progress", "activity")
+local FarmStage = FarmProgress:AddStages("Farm_Stage", {
+	Text = "Stage",
+	Stages = { "Ready", "Travel", "Fight", "Loot", "Sell" },
+})
+local FarmStats = FarmProgress:AddStats({
+	Columns = 3,
+	Stats = {
+		{ Name = "Cash", Value = 0, Accent = true },
+		{ Name = "Runs", Value = 0 },
+		{ Name = "Streak", Value = 0 },
+		{ Name = "Target", Value = "-" },
+		{ Name = "Method", Value = "Tween" },
+		{ Name = "Progress", Value = "0%", Accent = true },
+	},
+})
+FarmProgress:AddButton({
+	Text = "Reset",
+	Func = function()
+		FarmStage:Reset()
+		FarmStats:SetValue({ Cash = 0, Runs = 0, Streak = 0, Progress = "0%" })
+	end,
+})
+-- made-up numbers that show the stages and stats moving
+task.spawn(function()
+	local names = { "Bandit", "Wolf", "Guard" }
+	while not RebornUI.Unloaded do
+		task.wait(Options.Farm_Delay.Value)
+		if Toggles.Farm_Enabled.Value and not RebornUI.Unloaded then
+			if FarmStage.Value > #FarmStage.Stages then
+				FarmStage:Reset()
+			else
+				FarmStage:Next()
+			end
+			local done = FarmStage.Value > #FarmStage.Stages
+			FarmStats:SetValue({
+				Method = Options.Farm_Method.Value,
+				Progress = string.format("%d%%", (FarmStage.Value - 1) / #FarmStage.Stages * 100),
+			})
+			if FarmStage.Value == 1 then
+				FarmStats:Set("Target", names[math.random(#names)])
+			elseif done then
+				local value = FarmStats.Value
+				FarmStats:SetValue({ Cash = value.Cash + math.random(50, 200), Runs = value.Runs + 1, Streak = value.Streak + 1 })
+			end
+		end
+	end
+end)
 
 --==============================================================================
 -- Character  (these actually work)
@@ -10656,6 +11714,7 @@ Menu:AddToggle("MenuNavigation", {
 Menu:AddCheckbox("Theme_Checkboxes", {
 	Text = "Prefer checkboxes",
 	Tooltip = "Sets RebornUI.ForceCheckbox for toggles created after this",
+	Default = RebornUI.ForceCheckbox,
 	Callback = function(value)
 		RebornUI.ForceCheckbox = value
 	end,

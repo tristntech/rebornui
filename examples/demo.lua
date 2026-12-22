@@ -1,5 +1,5 @@
 --==============================================================================
--- RebornUI demo (v2.2)
+-- RebornUI demo (v2.3)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
@@ -28,7 +28,7 @@ local Window = RebornUI:CreateWindow({
 	UserSubtitle = "Premium: Yes",
 	ToggleKey = Enum.KeyCode.RightShift,
 	NotifySide = "Right",
-	Size = Vector2.new(740, 520),
+	Size = Vector2.new(860, 590),
 	Layout = "Columns", -- try "List": one column of full-width rows
 	LoadingScreen = { Duration = 1.4 }, -- short animated splash before the menu opens
 })
@@ -98,8 +98,25 @@ Prediction:AddParagraph({
 	Content = "Everything in this demo only prints to the output. Hook your own logic into the callbacks, or read <b>Toggles.X.Value</b> / <b>Options.X.Value</b>.",
 })
 
-local Farm = Autofarm:AddLeftGroupbox({ Name = "Autofarm", Description = "Example of a groupbox description", IconName = "bot" })
-Farm:AddToggle("Farm_Enabled", { Text = "Enabled" })
+local Farm = Autofarm:AddLeftGroupbox("Autofarm", "bot")
+-- settings nested under a toggle: they open with it, or with the arrow
+local FarmOptions = Farm:AddToggle("Farm_Enabled", {
+	Text = "Auto Farm",
+	Default = true,
+	Help = "Runs the demo stages on the right",
+}):AddGroup()
+FarmOptions:AddDropdown("Farm_Method", {
+	Text = "Method",
+	Help = "How the farm moves between targets",
+	Values = { "Walk", "Tween", "Teleport" },
+	Default = "Tween",
+})
+FarmOptions:AddToggle("Farm_Perfect", { Text = "Always Perfect", Default = true })
+FarmOptions:AddSlider("Farm_Power", { Text = "Power", Min = 0, Max = 100, Default = 100, Suffix = "%" })
+FarmOptions:AddSlider("Farm_Delay", { Text = "Stage delay", Min = 0.2, Max = 3, Rounding = 1, Default = 1, Suffix = "s" })
+local SellOptions = Farm:AddToggle("Farm_Sell", { Text = "Auto Sell" }):AddGroup()
+SellOptions:AddSlider("Farm_SellAt", { Text = "Sell at", Min = 1, Max = 100, Default = 50, Suffix = " items" })
+SellOptions:AddToggle("Farm_KeepRare", { Text = "Keep Rare Items", Default = true })
 Farm:AddDropdown("Farm_Targets", {
 	Text = "Targets",
 	Values = { "Bandits", "Wolves", "Guards", "Bosses" },
@@ -114,6 +131,55 @@ Farm:AddDropdown("Farm_Targets", {
 	end,
 })
 Farm:AddDropdown("Farm_Player", { Text = "Follow Player", SpecialType = "Player", ExcludeLocalPlayer = true, AllowNull = true, Searchable = true })
+
+local FarmProgress = Autofarm:AddRightGroupbox("Progress", "activity")
+local FarmStage = FarmProgress:AddStages("Farm_Stage", {
+	Text = "Stage",
+	Stages = { "Ready", "Travel", "Fight", "Loot", "Sell" },
+})
+local FarmStats = FarmProgress:AddStats({
+	Columns = 3,
+	Stats = {
+		{ Name = "Cash", Value = 0, Accent = true },
+		{ Name = "Runs", Value = 0 },
+		{ Name = "Streak", Value = 0 },
+		{ Name = "Target", Value = "-" },
+		{ Name = "Method", Value = "Tween" },
+		{ Name = "Progress", Value = "0%", Accent = true },
+	},
+})
+FarmProgress:AddButton({
+	Text = "Reset",
+	Func = function()
+		FarmStage:Reset()
+		FarmStats:SetValue({ Cash = 0, Runs = 0, Streak = 0, Progress = "0%" })
+	end,
+})
+-- made-up numbers that show the stages and stats moving
+task.spawn(function()
+	local names = { "Bandit", "Wolf", "Guard" }
+	while not RebornUI.Unloaded do
+		task.wait(Options.Farm_Delay.Value)
+		if Toggles.Farm_Enabled.Value and not RebornUI.Unloaded then
+			if FarmStage.Value > #FarmStage.Stages then
+				FarmStage:Reset()
+			else
+				FarmStage:Next()
+			end
+			local done = FarmStage.Value > #FarmStage.Stages
+			FarmStats:SetValue({
+				Method = Options.Farm_Method.Value,
+				Progress = string.format("%d%%", (FarmStage.Value - 1) / #FarmStage.Stages * 100),
+			})
+			if FarmStage.Value == 1 then
+				FarmStats:Set("Target", names[math.random(#names)])
+			elseif done then
+				local value = FarmStats.Value
+				FarmStats:SetValue({ Cash = value.Cash + math.random(50, 200), Runs = value.Runs + 1, Streak = value.Streak + 1 })
+			end
+		end
+	end
+end)
 
 --==============================================================================
 -- Character  (these actually work)
@@ -641,6 +707,7 @@ Menu:AddToggle("MenuNavigation", {
 Menu:AddCheckbox("Theme_Checkboxes", {
 	Text = "Prefer checkboxes",
 	Tooltip = "Sets RebornUI.ForceCheckbox for toggles created after this",
+	Default = RebornUI.ForceCheckbox,
 	Callback = function(value)
 		RebornUI.ForceCheckbox = value
 	end,
