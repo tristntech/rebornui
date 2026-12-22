@@ -513,7 +513,8 @@ local function SecondAccent(theme)
 	if s < 0.08 then
 		return Color3.fromHSV(h, s, math.clamp(v + (v > 0.5 and -0.18 or 0.18), 0, 1))
 	end
-	return Color3.fromHSV((h + 0.055) % 1, math.clamp(s * 0.92, 0, 1), math.clamp(v * 1.06, 0, 1))
+	-- a lighter shade of the same colour, so a blue accent stays blue
+	return Color3.fromHSV(h, math.clamp(s * 0.7, 0, 1), math.clamp(v * 1.06, 0, 1))
 end
 
 local function AccentSequence()
