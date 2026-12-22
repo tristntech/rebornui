@@ -29,6 +29,7 @@ local Window = RebornUI:CreateWindow({
 	ToggleKey = Enum.KeyCode.RightShift,
 	NotifySide = "Right",
 	Size = Vector2.new(740, 520),
+	Layout = "Columns", -- try "List": one column of full-width rows
 	LoadingScreen = { Duration = 1.4 }, -- short animated splash before the menu opens
 })
 
@@ -49,17 +50,25 @@ Silent:AddToggle("SilentAim_Enabled", {
 		print("[demo] Silent Aim enabled:", value)
 	end,
 }):AddKeybind("SilentAim_Key", { Mode = "Toggle", Text = "Silent Aim" })
-Silent:AddToggle("SilentAim_AutoShoot", { Text = "Auto Shoot" })
+Silent:AddToggle("SilentAim_AutoShoot", { Text = "Auto Shoot", Description = "Fires on its own when a target is in range" })
 Silent:AddToggle("SilentAim_UseFOV", { Text = "Use FOV", Default = true })
 Silent:AddDropdown("SilentAim_Part", {
 	Text = "Aim Part",
+	Description = "Where shots are aimed",
 	Values = { "Head", "Torso", "HumanoidRootPart", "Random" },
 	Default = "Head",
 	Callback = function(value)
 		print("[demo] Aim part:", value)
 	end,
 })
-Silent:AddSlider("SilentAim_HitChance", { Text = "Hit Chance", Min = 0, Max = 100, Default = 100, Suffix = "%" })
+Silent:AddSlider("SilentAim_HitChance", {
+	Text = "Hit Chance",
+	Description = "How often a shot is redirected",
+	Min = 0,
+	Max = 100,
+	Default = 100,
+	Suffix = "%",
+})
 Silent:AddSlider("SilentAim_Distance", { Text = "Max Distance", Min = 0, Max = 2500, Default = 1200, Suffix = " studs" })
 Silent:AddToggle("SilentAim_WallCheck", { Text = "Wall Check", Default = true })
 Silent:AddToggle("SilentAim_AliveCheck", { Text = "Alive Check", Default = true })
@@ -114,6 +123,7 @@ local Character = Window:AddTab({ Name = "Character", Icon = "person-standing", 
 local Movement = Character:AddLeftGroupbox("Movement", "footprints")
 Movement:AddToggle("Char_SpeedEnabled", {
 	Text = "Custom WalkSpeed",
+	Description = "Uses the WalkSpeed slider below",
 	Callback = function()
 		local humanoid = getHumanoid()
 		if humanoid then
@@ -453,6 +463,7 @@ local Widgets = Window:AddTab({ Name = "Widgets", Icon = "layout-grid", Section 
 local Inputs = Widgets:AddLeftGroupbox("New inputs", "sliders-horizontal")
 Inputs:AddSegmented("Widgets_Mode", {
 	Text = "Aim mode",
+	Inline = true, -- buttons on the right of the label
 	Values = { "Legit", "Semi", "Rage" },
 	Default = "Legit",
 	Callback = function(value)
@@ -583,7 +594,8 @@ end)
 --==============================================================================
 -- Settings
 --==============================================================================
-local Settings = Window:AddTab({ Name = "Settings", Icon = "settings", Section = "Menu" })
+-- Pinned = "Bottom" keeps Settings at the bottom of the sidebar
+local Settings = Window:AddTab({ Name = "Settings", Icon = "settings", Pinned = "Bottom" })
 local Menu = Settings:AddLeftGroupbox("Menu", "wrench")
 Menu:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
 Library.ToggleKeybind = Options.MenuKeybind

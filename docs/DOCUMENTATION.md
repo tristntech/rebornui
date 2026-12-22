@@ -14,6 +14,7 @@ Contents:
 - [Structure at a glance](#structure-at-a-glance)
 - [Library](#library)
 - [Window](#window)
+  - [Layouts: columns or list](#layouts-columns-or-list)
 - [Tabs and sub-tabs](#tabs-and-sub-tabs)
   - [Sidebar headings and folding](#sidebar-headings-and-folding)
 - [Groupboxes (sections)](#groupboxes-sections)
@@ -155,6 +156,7 @@ RebornUI
 | `RebornUI.ContextMenus` | `true` (default) = right-clicking an element opens its [menu](#right-click-menu). |
 | `RebornUI.MaxNotifications` | How many notifications show at once before the rest fold into "+N more" (4). |
 | `RebornUI.Themes` / `RebornUI.ThemeOrder` / `RebornUI.ThemeName` | Built-in themes, their order, and the one last applied. See [Theming](#theming). |
+| `RebornUI.Layout` | Default layout for new windows: `"Columns"` (default) or `"List"`. See [Layouts](#layouts-columns-or-list). |
 | `RebornUI.Gradients` | `true` (default) = two-tone accent gradients. Change it with `SetGradients`. See [Look and feel](#look-and-feel). |
 | `RebornUI.Glow` | `true` (default) = soft accent glows. Change it with `SetGlow`. |
 | `RebornUI.AnimatedBorder` | `true` (default) = slow shimmer around the window border. Change it with `SetAnimatedBorder`. |
@@ -222,7 +224,8 @@ local Window = RebornUI:CreateWindow({
 	SidebarCollapsed = false,  -- true = start with the sidebar folded to icons
 	CollapseButton = true,     -- false = hide the round fold button on the sidebar edge
 	AnimatedBorder = true,     -- false = no shimmer around this window's border
-	CommandPalette = true,     -- false = no Ctrl+K palette
+	CommandPalette = true,     -- false = no Ctrl+K palette (and no "Ctrl K" hint in the search box)
+	Layout = "Columns",        -- or "List": one column of full-width rows (see below)
 })
 ```
 
@@ -230,7 +233,7 @@ If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>,
 
 | Method | Description |
 | --- | --- |
-| `Window:AddTab(name, icon)` / `AddTab({ Name, Icon, Section })` | Adds a sidebar tab. `Section` starts a sidebar heading (see [below](#sidebar-headings-and-folding)). |
+| `Window:AddTab(name, icon)` / `AddTab({ Name, Icon, Section, Pinned })` | Adds a sidebar tab. `Section` starts a sidebar heading; `Pinned = "Bottom"` puts the tab at the bottom of the sidebar (see [below](#sidebar-headings-and-folding)). |
 | `Window:AddSidebarSection(text)` (alias `AddTabSection`) | A small heading between tabs in the sidebar. |
 | `Window:SetSidebarCollapsed(bool)` / `ToggleSidebar()` | Folds the sidebar to icons only, or opens it again. `.SidebarCollapsed` is the current state. |
 | `Window:OpenPalette(query?)` / `ClosePalette()` / `TogglePalette()` | The [command palette](#command-palette). |
@@ -250,9 +253,22 @@ If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>,
 | `Window.Loader` | The loading screen while it is showing (only with `LoadingScreen`). |
 | `Window:Destroy()` / `Window:Unload()` | Removes this window only. |
 
-Controls: drag the top bar or the logo area to move, drag the grip in the bottom-right corner to resize, **Ctrl+F** focuses the search box. Search filters the groupboxes and elements of the open tab; press **Enter** in it to search every tab in the [command palette](#command-palette) instead. **Ctrl+K** opens the palette straight away.
+Controls: drag the top bar or the logo area to move, drag the grip in the bottom-right corner to resize, **Ctrl+F** focuses the search box. Search filters the groupboxes and elements of the open tab; press **Enter** in it to search every tab in the [command palette](#command-palette) instead. **Ctrl+K**, or clicking the small **Ctrl K** hint at the right of the search box, opens the palette straight away.
 
 The top bar shows a breadcrumb above the page title, such as `reborncheats › Combat › Aim Assist`. Click a part to go back up: the window title opens the first tab, the tab name opens its first sub-tab, and the current page scrolls back to the top.
+
+### Layouts: columns or list
+
+```lua
+local Window = RebornUI:CreateWindow({ Title = "reborn", TitleAccent = "cheats", Layout = "List" })
+```
+
+| Layout | What it looks like |
+| --- | --- |
+| `"Columns"` (default) | Groupboxes sit in two columns (`AddLeftGroupbox` / `AddRightGroupbox`). Fits the most settings on screen. |
+| `"List"` | Every groupbox is full width, one under another in the order you add them. Settings are rows with thin lines between them and controls on the right. Segmented pickers sit next to their label. Roomier and easy to scan, especially with [descriptions](#common-element-api). |
+
+The same script works in both: in the list layout `AddLeftGroupbox` and `AddRightGroupbox` both add to the single column, so you can switch layouts by changing one option. Set `RebornUI.Layout = "List"` to make it the default for every window.
 
 ---
 
@@ -285,6 +301,14 @@ local Settings = Window:AddTab({ Name = "Settings", Icon = "settings", Section =
 
 Window:AddSidebarSection("Extra")   -- or add one by hand; returns { Frame, Label, SetText }
 ```
+
+**Pinned tabs.** `Pinned = "Bottom"` (or `Pinned = true`) puts a tab at the bottom of the sidebar, just above the user card, apart from the main list. Use it for Settings:
+
+```lua
+local Settings = Window:AddTab({ Name = "Settings", Icon = "settings", Pinned = "Bottom" })
+```
+
+Pinned tabs ignore `Section` and keep their place while the tab list scrolls.
 
 The round button on the sidebar's edge folds the sidebar down to the icons. Hover an icon to see the tab's name. In code: `Window:SetSidebarCollapsed(true)`, `Window:ToggleSidebar()`, or `SidebarCollapsed = true` in `CreateWindow`.
 
@@ -371,11 +395,21 @@ Every element is also returned by its `Add...` call, so you can keep it in a loc
 | `:Get()` | Returns `.Value`. |
 | `:OnChanged(fn)` | Adds another change listener. Returns the element. |
 | `:SetText(text)` | Changes the label. |
+| `:SetDescription(text)` | Changes the grey line under the label (only on elements created with a `Description`). |
 | `:SetVisible(bool)` | Hides or shows the element. |
 | `:SetDisabled(bool)` | Greys it out and blocks input. |
 | `:Destroy()` | Removes it (and its id). |
 
-Common options: `Callback` (also `Func`), `Default`, `Tooltip`, `DisabledTooltip` (shown while disabled), `Disabled`, `Visible`, `Risky` (label drawn in red).
+Common options: `Callback` (also `Func`), `Default`, `Tooltip`, `DisabledTooltip` (shown while disabled), `Disabled`, `Visible`, `Risky` (label drawn in red), `Description`.
+
+**Descriptions.** `Description = "..."` adds a short grey line under the label. It works on toggles, checkboxes, sliders, range sliders, dropdowns, inputs, segmented pickers, and standalone key pickers and colour pickers. A description that's too long ends in "…" and shows in full when you hover the element (unless it has its own `Tooltip`).
+
+```lua
+Box:AddToggle("AutoReel", {
+	Text = "Auto Reel",
+	Description = "Reels in as soon as a fish bites",
+})
+```
 
 Callbacks run in their own thread, and errors are printed with `warn` instead of breaking the UI.
 
@@ -631,9 +665,13 @@ Box:AddSegmented("Mode", {
 	Text = "Aim mode",         -- leave out for just the buttons
 	Values = { "Legit", "Semi", "Rage" },
 	Default = "Legit",         -- or an index (1)
+	Inline = nil,              -- true = buttons on the right of the label; default: true in the List layout
+	Description = nil,         -- grey line under the label
 	Callback = function(value) end,
 })
 ```
+
+Inline buttons are as wide as their text, so keep inline pickers to a few short choices. Without `Text` the buttons always fill the row.
 
 `.Value` is the selected string. `:SetValue("Rage")` or `:SetValue(3)`, `:SetValues(list)`.
 

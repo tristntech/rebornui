@@ -938,6 +938,7 @@ local function NewElement(kind, idx, opts)
 		Risky = opts.Risky == true,
 		Tooltip = opts.Tooltip,
 		DisabledTooltip = opts.DisabledTooltip,
+		Description = opts.Description,
 		NoContextMenu = opts.ContextMenu == false,
 		_changed = {},
 	}, Element)
@@ -989,6 +990,15 @@ function Element:SetText(text)
 	self.Name = self.Text
 	if self._setText then
 		self._setText(self.Text)
+	end
+	return self
+end
+
+-- changes the grey line under the label (only for elements created with a Description)
+function Element:SetDescription(text)
+	self.Description = text
+	if self._descLabel then
+		self._descLabel.Text = tostring(text or "")
 	end
 	return self
 end
@@ -2469,6 +2479,8 @@ function RebornUI:CreateWindow(opts)
 	window._notifications = {}
 	window._navAction = "RebornUINav_" .. HttpService:GenerateGUID(false)
 	window.CommandPalette = opts.CommandPalette ~= false
+	-- "Columns" (two columns of groupboxes, default) or "List" (one column, full-width rows)
+	window.Layout = string.lower(tostring(opts.Layout or Lib.Layout or "Columns")) == "list" and "List" or "Columns"
 	window.ToggleKey = ParseKey(opts.ToggleKey) or Enum.KeyCode.RightShift
 	window.FolderCallback = opts.FolderCallback
 	window.AlwaysOnTop = false
@@ -2780,21 +2792,25 @@ function RebornUI:CreateWindow(opts)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = sidebar,
 	})
-	-- the pill behind the active tab: a soft accent glow under a frosted pill
-	local tabHighlight = Create("Frame", {
-		Position = UDim2.fromOffset(12, 6),
-		Size = UDim2.new(1, -24, 0, 38),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Parent = tabScroll,
-	})
-	local tabPill = Create("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 2,
-		Theme = { BackgroundColor3 = "Element" },
-		Parent = tabHighlight,
-	}, { Corner(10) })
-	Stroke("Stroke", 1, 0.35).Parent = tabPill
+	-- the rounded pill behind the active tab
+	local function makePill(parent, y)
+		local highlight = Create("Frame", {
+			Position = UDim2.fromOffset(12, y),
+			Size = UDim2.new(1, -24, 0, 38),
+			BackgroundTransparency = 1,
+			Visible = false,
+			Parent = parent,
+		})
+		local pill = Create("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 2,
+			Theme = { BackgroundColor3 = "Element" },
+			Parent = highlight,
+		}, { Corner(10) })
+		Stroke("Stroke", 1, 0.35).Parent = pill
+		return highlight
+	end
+	local tabHighlight = makePill(tabScroll, 6)
 	local tabHolder = Create("Frame", {
 		Position = UDim2.fromOffset(12, 6),
 		Size = UDim2.new(1, -24, 0, 0),
@@ -2805,6 +2821,34 @@ function RebornUI:CreateWindow(opts)
 	}, { List(4), Padding(0, 0, 8, 0) })
 	window._tabHighlight = tabHighlight
 	window._tabHolder = tabHolder
+
+	-- tabs pinned to the bottom of the sidebar, above the user card (AddTab({ Pinned = "Bottom" }))
+	local pinnedArea = Create("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -70),
+		Size = UDim2.new(1, -1, 0, 0),
+		AutomaticSize = AUTO_Y,
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = sidebar,
+	})
+	window._pinnedHighlight = makePill(pinnedArea, 0)
+	window._pinnedHolder = Create("Frame", {
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 0, 0),
+		AutomaticSize = AUTO_Y,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		Parent = pinnedArea,
+	}, { List(4), Padding(0, 0, 8, 0) })
+	window._pinnedArea = pinnedArea
+	-- the tab list ends where the pinned tabs start
+	local function fitTabList()
+		local pinned = pinnedArea.Visible and window:_unscale(pinnedArea.AbsoluteSize.Y) or 0
+		tabScroll.Size = UDim2.new(1, -1, 1, -80 - 70 - pinned)
+	end
+	Connect(window, pinnedArea:GetPropertyChangedSignal("AbsoluteSize"), fitTabList)
+	Connect(window, pinnedArea:GetPropertyChangedSignal("Visible"), fitTabList)
 
 	-- user card
 	local userCard = Create("Frame", {
@@ -2949,6 +2993,29 @@ function RebornUI:CreateWindow(opts)
 		Parent = search,
 	})
 	window._searchBox = searchBox
+	-- a small "Ctrl K" key hint that also opens the command palette
+	if window.CommandPalette then
+		searchBox.PlaceholderText = opts.SearchPlaceholder or "Search..."
+		searchBox.Size = UDim2.new(1, -86, 1, 0)
+		local hint = Create("TextButton", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -7, 0.5, 0),
+			Size = UDim2.fromOffset(44, 20),
+			Text = "Ctrl K",
+			TextSize = 11,
+			FontFace = GetFont(W_SEMI),
+			AutoButtonColor = false,
+			Theme = { BackgroundColor3 = "Background", TextColor3 = "TextDim" },
+			Parent = search,
+		}, { Corner(6) })
+		Stroke().Parent = hint
+		Connect(window, hint.Activated, function()
+			window:OpenPalette(searchBox.Text ~= "" and searchBox.Text or nil)
+		end)
+		Connect(window, searchBox:GetPropertyChangedSignal("Text"), function()
+			hint.Visible = searchBox.Text == ""
+		end)
+	end
 	Connect(window, searchBox.Focused, function()
 		Tween(searchStroke, { Color = Lib.Theme.Accent }, 0.2)
 	end)
@@ -3668,12 +3735,19 @@ function Window:SelectTab(tab, instant)
 	setColor(Lib.Theme.Accent, 0)
 	self._setPageIconColor = setColor
 
-	local highlight = self._tabHighlight
+	-- pinned tabs have their own pill at the bottom of the sidebar
+	local highlight = tab._pinned and self._pinnedHighlight or self._tabHighlight
+	local other = tab._pinned and self._tabHighlight or self._pinnedHighlight
+	other.Visible = false
+	local snap = instant
 	if not highlight.Visible then
 		highlight.Visible = true
-		instant = true
+		snap = true
+		if not previous then
+			instant = true
+		end
 	end
-	Animate(highlight, { Position = UDim2.fromOffset(12, self:_tabY(tab)) }, instant and 0 or 0.38)
+	Animate(highlight, { Position = UDim2.fromOffset(12, self:_tabY(tab)) }, snap and 0 or 0.38)
 
 	local pageTitle = self._pageTitle
 	pageTitle.Text = tab.Name
@@ -3695,8 +3769,9 @@ end
 
 -- y of a tab button inside the sidebar list (where the pill goes)
 function Window:_tabY(tab)
-	local scroll = self._tabHolder.Parent
-	return (tab._button.AbsolutePosition.Y - scroll.AbsolutePosition.Y) * self:_unscale(1) + scroll.CanvasPosition.Y
+	local container = tab._pinned and self._pinnedArea or self._tabHolder.Parent
+	local canvas = container:IsA("ScrollingFrame") and container.CanvasPosition.Y or 0
+	return (tab._button.AbsolutePosition.Y - container.AbsolutePosition.Y) * self:_unscale(1) + canvas
 end
 
 function Window:_nextSidebarOrder()
@@ -5031,9 +5106,16 @@ function Window:AddTab(a, b)
 		Index = #self.Tabs + 1,
 		_hover = false,
 	}, Tab)
+	-- Pinned = "Bottom" (or true) puts the tab at the bottom of the sidebar, e.g. Settings
+	local pinned = opts.Pinned
+	tab._pinned = pinned == true or (type(pinned) == "string" and string.lower(pinned) == "bottom")
+	tab.Pinned = tab._pinned
+	if tab._pinned then
+		self._pinnedArea.Visible = true
+	end
 
 	-- AddTab({ Name, Icon, Section = "Main" }) starts a sidebar heading when Section changes
-	if opts.Section and opts.Section ~= self._lastSidebarSection then
+	if not tab._pinned and opts.Section and opts.Section ~= self._lastSidebarSection then
 		self._lastSidebarSection = opts.Section
 		self:AddSidebarSection(opts.Section)
 	end
@@ -5043,7 +5125,7 @@ function Window:AddTab(a, b)
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 		LayoutOrder = self:_nextSidebarOrder(),
-		Parent = self._tabHolder,
+		Parent = tab._pinned and self._pinnedHolder or self._tabHolder,
 	})
 	tab._button = button
 	-- the icon sits in a rounded tile that fills with the accent gradient when selected
@@ -5117,7 +5199,8 @@ function Window:AddTab(a, b)
 	-- keep the pill on the active tab when the list moves (headings added, window resized)
 	Connect(window, button:GetPropertyChangedSignal("AbsolutePosition"), function()
 		if window.ActiveTab == tab then
-			window._tabHighlight.Position = UDim2.fromOffset(12, window:_tabY(tab))
+			local highlight = tab._pinned and window._pinnedHighlight or window._tabHighlight
+			highlight.Position = UDim2.fromOffset(12, window:_tabY(tab))
 		end
 	end)
 
@@ -5201,6 +5284,7 @@ function Window:AddKeyTab(a, b)
 	sub.Columns.Size = UDim2.new(1, 0, 0, 0)
 	sub.Left.Size = UDim2.new(1, 0, 0, 0)
 	sub.Right.Visible = false
+	sub._single = true
 	tab._keySection = sub:AddSection({ Name = opts.Name or "Key System", Side = "Left", Icon = "key-round" })
 	return tab
 end
@@ -5402,6 +5486,12 @@ function Tab:AddSubTab(a, b)
 		BackgroundTransparency = 1,
 		Parent = columns,
 	}, { List(12) })
+	-- List layout: every groupbox goes into one full-width column, in the order it was added
+	if window.Layout == "List" then
+		sub._single = true
+		sub.Left.Size = UDim2.new(1, 0, 0, 0)
+		sub.Right.Visible = false
+	end
 
 	table.insert(tab.SubTabs, sub)
 	if not tab.ActiveSubTab then
@@ -5464,6 +5554,9 @@ local function PickColumn(sub, side)
 		sub._autoSide = sub._autoSide + 1
 		side = (sub._autoSide % 2 == 1) and "Left" or "Right"
 	end
+	if sub._single then
+		return sub.Left
+	end
 	return (string.lower(tostring(side)) == "right") and sub.Right or sub.Left
 end
 
@@ -5521,14 +5614,15 @@ local function HeaderText(name)
 	return tostring(name)
 end
 
-local function BuildBody(frame, top)
+local function BuildBody(frame, top, window)
+	local list = window and window.Layout == "List"
 	return Create("Frame", {
 		Position = UDim2.fromOffset(0, top),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = AUTO_Y,
 		BackgroundTransparency = 1,
 		Parent = frame,
-	}, { List(2), Padding(0, 16, 12, 16) })
+	}, { List(list and 6 or 2), Padding(0, 16, list and 10 or 12, 16) })
 end
 
 function SubTab:AddSection(a, b)
@@ -5590,7 +5684,7 @@ function SubTab:AddSection(a, b)
 	})
 
 	section.Frame = frame
-	section.Body = BuildBody(frame, headerHeight + 4)
+	section.Body = BuildBody(frame, headerHeight + 4, self.Window)
 	section._headerHeight = headerHeight
 	section._bodyTop = headerHeight + 4
 	section.Collapsed = false
@@ -5723,7 +5817,7 @@ function Tabbox:AddTab(name)
 		Parent = self._buttons,
 	})
 	tab._button = button
-	tab.Body = BuildBody(self.Frame, 46)
+	tab.Body = BuildBody(self.Frame, 46, window)
 	tab.Body.Visible = false
 
 	function tab._render()
@@ -5856,21 +5950,67 @@ function Section:SetVisible(visible)
 	self.Frame.Visible = visible
 end
 
+-- steps of 2 so the List layout can put a divider line (order - 1) before each element
 function Section:_nextOrder()
-	self._order = self._order + 1
+	self._order = self._order + 2
 	return self._order
+end
+
+-- in the List layout a thin line separates rows; hidden before the first visible row
+function Section:_refreshDividers()
+	local seen, previousType = false, nil
+	for _, entry in ipairs(self._dividers or {}) do
+		local shown = entry.Frame.Visible
+		entry.Line.Visible = shown and seen and previousType ~= "Divider" and entry.Type ~= "Divider"
+		if shown then
+			seen = true
+			previousType = entry.Type
+		end
+	end
+end
+
+function Section:_addDivider(object, frame)
+	if self.Window.Layout ~= "List" or frame.Parent ~= self.Body then
+		return
+	end
+	self._dividers = self._dividers or {}
+	local line = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundTransparency = 0.35,
+		LayoutOrder = frame.LayoutOrder - 1,
+		Visible = false,
+		Theme = { BackgroundColor3 = "Stroke" },
+		Parent = self.Body,
+	})
+	table.insert(self._dividers, { Line = line, Frame = frame, Type = object.Type })
+	Connect(self.Window, frame:GetPropertyChangedSignal("Visible"), function()
+		self:_refreshDividers()
+	end)
+	frame.Destroying:Connect(function()
+		line:Destroy()
+	end)
+	self:_refreshDividers()
 end
 
 function Section:_register(object, frame, hoverTarget)
 	object._frame = frame
 	frame.Visible = object.Visible ~= false
 	table.insert(self.Elements, { Frame = frame, Object = object, Section = self })
-	if object.Tooltip or object.DisabledTooltip then
+	self:_addDivider(object, frame)
+	local descLabel = object._descLabel
+	if object.Tooltip or object.DisabledTooltip or descLabel then
 		self.Window:_attachTooltip(hoverTarget or frame, function()
 			if object.Disabled and object.DisabledTooltip then
 				return object.DisabledTooltip
 			end
-			return object.Tooltip
+			if object.Tooltip then
+				return object.Tooltip
+			end
+			-- a description cut off with "..." shows in full on hover
+			if descLabel and not descLabel.TextFits then
+				return object.Description
+			end
+			return nil
 		end)
 	end
 	if CONTEXT_TYPES[object.Type] then
@@ -5885,8 +6025,26 @@ function Section:_register(object, frame, hoverTarget)
 	return object
 end
 
--- A transparent element row with a label on the left and a right-aligned addon strip
-function Section:_row(text, height, labelOffset)
+-- the grey line under an element's label (Description = "...")
+local function DescriptionLabel(parent, text, x, y, props)
+	local label = Label({
+		Position = UDim2.fromOffset(x or 0, y or 0),
+		Size = UDim2.new(1, -(x or 0), 0, 15),
+		Text = tostring(text),
+		TextSize = 12,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Theme = { TextColor3 = "TextMuted" },
+		Parent = parent,
+	})
+	for key, value in pairs(props or {}) do
+		label[key] = value
+	end
+	return label
+end
+
+-- A transparent element row with a label on the left and a right-aligned addon strip.
+-- With a description the label moves up and the description sits under it.
+function Section:_row(text, height, labelOffset, description)
 	local holder = Create("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = AUTO_Y,
@@ -5894,22 +6052,27 @@ function Section:_row(text, height, labelOffset)
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
 	}, { List(0) })
+	local rowHeight = height or 30
+	if description then
+		rowHeight = math.max(rowHeight, 42)
+	end
 	local row = Create("TextButton", {
-		Size = UDim2.new(1, 0, 0, height or 30),
+		Size = UDim2.new(1, 0, 0, rowHeight),
 		BackgroundTransparency = 1,
 		LayoutOrder = 1,
 		Parent = holder,
 	})
 	local offset = labelOffset or 0
 	local label = Label({
-		Position = UDim2.fromOffset(offset, 0),
-		Size = UDim2.new(1, -60 - offset, 1, 0),
+		Position = UDim2.fromOffset(offset, description and 4 or 0),
+		Size = UDim2.new(1, -60 - offset, description and 0 or 1, description and 18 or 0),
 		Text = text,
 		TextSize = 14,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Theme = {},
 		Parent = row,
 	})
+	local descLabel = description and DescriptionLabel(row, description, offset, 22) or nil
 	local addons = Create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
@@ -5920,9 +6083,15 @@ function Section:_row(text, height, labelOffset)
 	}, { List(8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center) })
 	local window = self.Window
 	Connect(window, addons:GetPropertyChangedSignal("AbsoluteSize"), function()
-		label.Size = UDim2.new(1, -(window:_unscale(addons.AbsoluteSize.X) + 10 + offset), 1, 0)
+		local width = -(window:_unscale(addons.AbsoluteSize.X) + 10 + offset)
+		if descLabel then
+			label.Size = UDim2.new(1, width, 0, 18)
+			descLabel.Size = UDim2.new(1, width, 0, 15)
+		else
+			label.Size = UDim2.new(1, width, 1, 0)
+		end
 	end)
-	return holder, row, label, addons
+	return holder, row, label, addons, descLabel
 end
 
 --==============================================================================
@@ -5941,7 +6110,8 @@ local function BuildToggle(section, idx, opts, checkbox)
 	toggle._panelOrder = 1
 	toggle._pickers = {}
 
-	local holder, row, label, addons = section:_row(toggle.Text, 30, checkbox and 28 or 0)
+	local holder, row, label, addons, descLabel = section:_row(toggle.Text, 30, checkbox and 28 or 0, opts.Description)
+	toggle._descLabel = descLabel
 
 	local renderVisual
 	if checkbox then
@@ -6211,8 +6381,9 @@ function Section:AddSlider(a, b)
 	slider.Value = round(opts.Default or slider.Min)
 
 	local top = 0
+	local descShift = (opts.Description and not slider.Compact) and 16 or 0
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, slider.Compact and 34 or 48),
+		Size = UDim2.new(1, 0, 0, (slider.Compact and 34 or 48) + descShift),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
@@ -6237,7 +6408,10 @@ function Section:AddSlider(a, b)
 		Theme = { TextColor3 = "TextDim" },
 		Parent = holder,
 	})
-	local trackY = slider.Compact and 22 or 33
+	if descShift > 0 then
+		slider._descLabel = DescriptionLabel(holder, opts.Description, 0, 20, { Size = UDim2.new(1, -90, 0, 15) })
+	end
+	local trackY = (slider.Compact and 22 or 33) + descShift
 	local track = Create("Frame", {
 		Position = UDim2.fromOffset(0, trackY),
 		Size = UDim2.new(1, 0, 0, 4),
@@ -6549,7 +6723,7 @@ function Section:AddDropdown(a, b)
 		Parent = self.Body,
 	}, { List(0), Padding(2, 0, 4, 0) })
 	local title = Label({
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, opts.Description and 20 or 24),
 		Text = dropdown.Text,
 		TextSize = 14,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -6557,9 +6731,16 @@ function Section:AddDropdown(a, b)
 		Theme = {},
 		Parent = holder,
 	})
+	if opts.Description then
+		dropdown._descLabel = DescriptionLabel(holder, opts.Description, 0, 0, {
+			Size = UDim2.new(1, 0, 0, 22),
+			TextYAlignment = Enum.TextYAlignment.Top,
+			LayoutOrder = 2,
+		})
+	end
 	local box = Create("TextButton", {
 		Size = UDim2.new(1, 0, 0, 34),
-		LayoutOrder = 2,
+		LayoutOrder = 3,
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = holder,
 	}, { Corner(8) })
@@ -7371,9 +7552,10 @@ end
 -------------------------------------------------------------------- Keybind (standalone row)
 function Section:AddKeybind(a, b)
 	local idx, opts = ParseArgs(a, b)
-	local holder, row, label, addons = self:_row(opts.Text or opts.Name or "Keybind", 30)
+	local holder, row, label, addons, descLabel = self:_row(opts.Text or opts.Name or "Keybind", 30, 0, opts.Description)
 	Bind(label, "TextColor3", "Text")
 	local picker = BuildKeyPicker(self.Window, addons, idx, opts, 1, nil, false)
+	picker._descLabel = descLabel
 	picker._setText = function(text)
 		label.Text = text
 	end
@@ -7395,9 +7577,10 @@ Section.AddKeyPicker = Section.AddKeybind
 -------------------------------------------------------------------- ColorPicker (standalone row)
 function Section:AddColorPicker(a, b)
 	local idx, opts = ParseArgs(a, b)
-	local holder, row, label, addons = self:_row(opts.Text or opts.Name or "Color", 30)
+	local holder, row, label, addons, descLabel = self:_row(opts.Text or opts.Name or "Color", 30, 0, opts.Description)
 	Bind(label, "TextColor3", "Text")
 	local picker = BuildColorPicker(self.Window, addons, holder, idx, opts, 1, 2)
+	picker._descLabel = descLabel
 	table.insert(picker._anchors, row)
 	picker._setText = function(text)
 		label.Text = text
@@ -7424,8 +7607,9 @@ function Section:AddInput(a, b)
 	input.Finished = opts.Finished == true
 	input.MaxLength = opts.MaxLength
 
+	local descShift = opts.Description and 18 or 0
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 64),
+		Size = UDim2.new(1, 0, 0, 64 + descShift),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
@@ -7438,8 +7622,11 @@ function Section:AddInput(a, b)
 		Theme = {},
 		Parent = holder,
 	})
+	if opts.Description then
+		input._descLabel = DescriptionLabel(holder, opts.Description, 0, 22)
+	end
 	local box = Create("Frame", {
-		Position = UDim2.fromOffset(0, 26),
+		Position = UDim2.fromOffset(0, 26 + descShift),
 		Size = UDim2.new(1, 0, 0, 34),
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = holder,
@@ -7980,8 +8167,9 @@ function Section:AddRangeSlider(a, b)
 
 	range.Value = normalise(opts.Default)
 
+	local descShift = (opts.Description and not range.Compact) and 16 or 0
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, range.Compact and 34 or 48),
+		Size = UDim2.new(1, 0, 0, (range.Compact and 34 or 48) + descShift),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
@@ -8004,7 +8192,10 @@ function Section:AddRangeSlider(a, b)
 		Theme = { TextColor3 = "TextDim" },
 		Parent = holder,
 	})
-	local trackY = range.Compact and 22 or 33
+	if descShift > 0 then
+		range._descLabel = DescriptionLabel(holder, opts.Description, 0, 20, { Size = UDim2.new(1, -130, 0, 15) })
+	end
+	local trackY = (range.Compact and 22 or 33) + descShift
 	local track = Create("Frame", {
 		Position = UDim2.fromOffset(0, trackY),
 		Size = UDim2.new(1, 0, 0, 4),
@@ -8196,28 +8387,59 @@ function Section:AddSegmented(a, b)
 	seg.Value = default
 	local titleText = opts.Text or opts.Name or opts.Title
 	seg.Text = titleText or ""
+	-- Inline = true puts the buttons on the right of the label (default in the List layout)
+	local inline = opts.Inline
+	if inline == nil then
+		inline = window.Layout == "List"
+	end
+	inline = inline == true and titleText ~= nil
+	seg.Inline = inline
+	local description = titleText and opts.Description or nil
+	local descShift = description and 18 or 0
 
+	local holderHeight
+	if inline then
+		holderHeight = description and 44 or 38
+	else
+		holderHeight = (titleText and 64 or 38) + descShift
+	end
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, titleText and 64 or 38),
+		Size = UDim2.new(1, 0, 0, holderHeight),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
 	})
 	local title = Label({
-		Position = UDim2.fromOffset(0, 2),
-		Size = UDim2.new(1, 0, 0, 22),
+		Position = UDim2.fromOffset(0, inline and (description and 4 or 0) or 2),
+		Size = inline and UDim2.new(1, -120, description and 0 or 1, description and 18 or 0) or UDim2.new(1, 0, 0, 22),
 		Text = seg.Text,
 		TextSize = 14,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Visible = titleText ~= nil,
 		Theme = {},
 		Parent = holder,
 	})
-	local bar = Create("Frame", {
-		Position = UDim2.fromOffset(0, titleText and 28 or 3),
-		Size = UDim2.new(1, 0, 0, 32),
-		Theme = { BackgroundColor3 = "Element" },
-		Parent = holder,
-	}, { Corner(8), Padding(3, 3, 3, 3) })
+	if description then
+		seg._descLabel = DescriptionLabel(holder, description, 0, 22)
+	end
+	local bar
+	if inline then
+		bar = Create("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(0, 32),
+			AutomaticSize = AUTO_X,
+			Theme = { BackgroundColor3 = "Element" },
+			Parent = holder,
+		}, { Corner(8), Padding(3, 3, 3, 3) })
+	else
+		bar = Create("Frame", {
+			Position = UDim2.fromOffset(0, (titleText and 28 or 3) + descShift),
+			Size = UDim2.new(1, 0, 0, 32),
+			Theme = { BackgroundColor3 = "Element" },
+			Parent = holder,
+		}, { Corner(8), Padding(3, 3, 3, 3) })
+	end
 	Stroke().Parent = bar
 	local highlight = Create("Frame", {
 		Size = UDim2.new(0, 0, 1, 0),
@@ -8225,10 +8447,21 @@ function Section:AddSegmented(a, b)
 	}, { Corner(6) })
 	AccentFill(highlight, 0)
 	local strip = Create("Frame", {
-		Size = UDim2.fromScale(1, 1),
+		Size = inline and UDim2.fromScale(0, 1) or UDim2.fromScale(1, 1),
+		AutomaticSize = inline and AUTO_X or Enum.AutomaticSize.None,
 		BackgroundTransparency = 1,
 		Parent = bar,
 	}, { List(0, Enum.FillDirection.Horizontal) })
+	if inline then
+		-- the label (and description) end where the buttons start
+		Connect(window, bar:GetPropertyChangedSignal("AbsoluteSize"), function()
+			local width = -(window:_unscale(bar.AbsoluteSize.X) + 12)
+			title.Size = UDim2.new(1, width, description and 0 or 1, description and 18 or 0)
+			if seg._descLabel then
+				seg._descLabel.Size = UDim2.new(1, width, 0, 15)
+			end
+		end)
+	end
 	local buttons = {}
 	local hovered = nil
 
@@ -8240,17 +8473,18 @@ function Section:AddSegmented(a, b)
 		local count = math.max(#seg.Values, 1)
 		for index, value in ipairs(seg.Values) do
 			local button = Create("TextButton", {
-				Size = UDim2.new(1 / count, 0, 1, 0),
+				Size = inline and UDim2.fromScale(0, 1) or UDim2.new(1 / count, 0, 1, 0),
+				AutomaticSize = inline and AUTO_X or Enum.AutomaticSize.None,
 				BackgroundTransparency = 1,
 				Text = tostring(value),
 				TextSize = 13,
 				FontFace = GetFont(W_SEMI),
-				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextTruncate = inline and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd,
 				ZIndex = 2,
 				LayoutOrder = index,
 				Theme = {},
 				Parent = strip,
-			})
+			}, inline and { Padding(0, 14, 0, 14) } or nil)
 			Connect(window, button.Activated, function()
 				if not seg.Disabled then
 					seg:SetValue(value)
@@ -8276,11 +8510,24 @@ function Section:AddSegmented(a, b)
 		local time = instant and 0 or 0.25
 		local count = math.max(#seg.Values, 1)
 		local selected = table.find(seg.Values, seg.Value) or 1
-		Animate(highlight, {
-			Size = UDim2.new(1 / count, 0, 1, 0),
-			Position = UDim2.new((selected - 1) / count, 0, 0, 0),
-			BackgroundTransparency = seg.Disabled and 0.6 or 0,
-		}, time, Enum.EasingStyle.Quint)
+		if inline then
+			-- buttons fit their text, so the highlight follows the selected button
+			local button = buttons[selected]
+			local factor = window:_unscale(1)
+			local x = button and (button.AbsolutePosition.X - strip.AbsolutePosition.X) * factor or 0
+			local width = button and button.AbsoluteSize.X * factor or 0
+			Animate(highlight, {
+				Size = UDim2.new(0, width, 1, 0),
+				Position = UDim2.fromOffset(x, 0),
+				BackgroundTransparency = seg.Disabled and 0.6 or 0,
+			}, time, Enum.EasingStyle.Quint)
+		else
+			Animate(highlight, {
+				Size = UDim2.new(1 / count, 0, 1, 0),
+				Position = UDim2.new((selected - 1) / count, 0, 0, 0),
+				BackgroundTransparency = seg.Disabled and 0.6 or 0,
+			}, time, Enum.EasingStyle.Quint)
+		end
 		for index, button in ipairs(buttons) do
 			local color
 			if index == selected then
@@ -8348,6 +8595,12 @@ function Section:AddSegmented(a, b)
 		end,
 	}
 	seg._contextTargets = { holder }
+	if inline then
+		-- place the highlight once the buttons have their real sizes
+		Connect(window, strip:GetPropertyChangedSignal("AbsoluteSize"), function()
+			seg._render(true)
+		end)
+	end
 
 	build()
 	AddHook(window, function()
