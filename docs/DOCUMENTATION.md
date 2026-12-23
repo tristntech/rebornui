@@ -1,4 +1,4 @@
-# RebornUI Documentation (v2.3)
+# RebornUI Documentation (v2.4)
 
 RebornUI (styled **reborn**<b>cheats</b>) is a UI library for Roblox, written in Luau. This page covers every public function, option and property.
 
@@ -139,7 +139,7 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.3.1"`). |
+| `RebornUI.Version` | Library version (`"2.4.0"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
@@ -161,6 +161,7 @@ RebornUI
 | `RebornUI.Themes` / `RebornUI.ThemeOrder` / `RebornUI.ThemeName` | Built-in themes, their order, and the one last applied. See [Theming](#theming). |
 | `RebornUI.Layout` | Default layout for new windows: `"Columns"` (default) or `"List"`. See [Layouts](#layouts-columns-or-list). |
 | `RebornUI.Gradients` | `true` (default) = two-tone accent gradients (blue into indigo with the default accent). Change it with `SetGradients`. See [Look and feel](#look-and-feel). |
+| `RebornUI.Effects` / `RebornUI.SnowAmount` | The seasonal effects that are on, and how much snow falls (1). Change them with `SetEffects` / `SetSnow`. |
 | `RebornUI.Glow` | `true` (default) = soft accent glows. Change it with `SetGlow`. |
 | `RebornUI.AnimatedBorder` | `true` (default) = slow shimmer around the window border. Change it with `SetAnimatedBorder`. |
 | `RebornUI.UppercaseHeaders` | `true` = small uppercase groupbox titles (default `false`). Set it before you create groupboxes. |
@@ -184,6 +185,8 @@ RebornUI
 | `RebornUI:CreateLoader(options)` | See [Loading screen](#loading-screen). |
 | `RebornUI:Dialog(options)` / `RebornUI:Confirm(options)` | See [Dialogs](#dialogs). |
 | `RebornUI:SetNavigation(bool)` | Turns keyboard and gamepad control on or off. |
+| `RebornUI:SetEffects({ Snow, SnowCap, Lights, ClickBurst })` | Turns seasonal effects on or off; keys you leave out stay as they are. See [Christmas theme](#christmas-theme). |
+| `RebornUI:SetSnow(bool, amount?)` | Falling snow on or off. `amount`: 1 = normal, up to 3. |
 | `RebornUI:SetGradients(bool)` / `SetGlow(bool)` / `SetAnimatedBorder(bool)` | Turn the [look](#look-and-feel) effects on or off while the menu is running. |
 | `RebornUI:GetFlag(idx)` / `RebornUI:SetFlag(idx, value)` | Read or set an element by index. |
 | `RebornUI:GetConfig()` / `ExportConfig()` / `LoadConfig(data)` | See [Configs](#configs). |
@@ -1067,7 +1070,7 @@ Every element recolours with a short tween.
 
 ### Built-in themes
 
-`Default`, `Luxe`, `Midnight`, `Ocean`, `Rose`, `Emerald`, `Mono` and `Light`.
+`Default`, `Luxe`, `Midnight`, `Ocean`, `Rose`, `Emerald`, `Mono`, `Light` and `Christmas`.
 
 **Luxe** is near-black with a champagne-gold accent (and a gold `Accent2`), with dark knobs on gold.
 
@@ -1082,6 +1085,42 @@ RebornUI:RegisterTheme("Sunset", {   -- keys you leave out come from Default
 })
 ```
 
+### Christmas theme
+
+```lua
+RebornUI:ApplyTheme("Christmas")   -- before or after CreateWindow
+RebornUI:ApplyTheme("Default")     -- back to normal; the effects stop too
+```
+
+Pine green with a candy-red accent, plus four effects:
+
+| Effect | What it does |
+| --- | --- |
+| `Snow` | Snowflakes fall across the screen behind the menu, with a few faint ones between the groupboxes. They start when the menu opens and fade out when it closes. |
+| `SnowCap` | Snow slowly builds up along the top edge of the window while it is open. |
+| `Lights` | Small coloured bulbs along the top edge that twinkle in turn. |
+| `ClickBurst` | A few snowflakes fly out from the pointer when you click in the menu. |
+
+The window border also gets red, white, green and gold, turning slowly.
+
+```lua
+RebornUI:SetEffects({ Lights = false })      -- one effect off
+RebornUI:SetSnow(true, 1.5)                  -- more snow
+RebornUI:SetSnow(true)                       -- snow works with every theme
+```
+
+`ApplyTheme` sets the effects to the ones the theme has, so call `SetEffects` after it. Touch devices without a keyboard get half as many flakes.
+
+Your own themes can use the same keys:
+
+```lua
+RebornUI:RegisterTheme("Winter", {
+	Accent = Color3.fromRGB(125, 200, 255),
+	Effects = { Snow = true, SnowCap = true },
+	BorderColors = { Color3.new(1, 1, 1), Color3.fromRGB(125, 200, 255), Color3.new(1, 1, 1) }, -- first = last for a smooth loop
+})
+```
+
 ### Theme settings in one call
 
 ```lua
@@ -1093,7 +1132,7 @@ RebornUI:AddThemeSettings(Tabs.Settings, {   -- a tab, sub-tab or groupbox
 })
 ```
 
-It adds a theme dropdown, colour pickers (accent, background, groupboxes, elements and text by default), a corner radius slider and a **Reset theme** button. Its elements have indexes, so the theme is saved in configs. The preset loads first, then your custom colours on top.
+It adds a theme dropdown, colour pickers (accent, background, groupboxes, elements and text by default), a corner radius slider, switches for falling snow and the festive extras, and a **Reset theme** button. Its elements have indexes, so the theme is saved in configs. The preset loads first, then your custom colours on top.
 
 ---
 

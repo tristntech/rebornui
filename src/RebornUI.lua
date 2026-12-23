@@ -65,7 +65,7 @@ local ICON_NAMES = {
 --==============================================================================
 
 local RebornUI = {
-	Version = "2.3.1",
+	Version = "2.4.0",
 
 	Flags = {},    -- [idx] = current value (every element with an idx/Flag)
 	Options = {},  -- [idx] = element object (everything except toggles)
@@ -97,6 +97,8 @@ local RebornUI = {
 	UppercaseHeaders = false, -- true = small uppercase groupbox titles
 	CollapsibleGroupboxes = false, -- every groupbox can be folded by clicking its header
 	StaggerAnimations = true, -- groupboxes fade in one after another when a page opens
+	SnowAmount = 1,         -- how much snow falls (0.25 = a little, 2 = a lot)
+	Effects = { Snow = false, SnowCap = false, Lights = false, ClickBurst = false }, -- seasonal effects, see SetEffects
 	ClipboardFunction = nil, -- e.g. setclipboard; used by the colour picker's copy button
 	MonoFontFamily = "rbxasset://fonts/families/RobotoMono.json", -- slider and progress numbers
 	ColorPresets = { "FFFFFF", "EF4444", "F97316", "EAB308", "22C55E", "06B6D4", "3B82F6", "8B5CF6", "EC4899" },
@@ -136,7 +138,7 @@ local Keybinds = {}       -- every key picker
 -- Built-in themes. Missing keys fall back to Default. Add your own with RebornUI:RegisterTheme.
 local rgb = Color3.fromRGB
 Lib.ThemeName = "Default"
-Lib.ThemeOrder = { "Default", "Luxe", "Midnight", "Ocean", "Rose", "Emerald", "Mono", "Light" }
+Lib.ThemeOrder = { "Default", "Luxe", "Midnight", "Ocean", "Rose", "Emerald", "Mono", "Light", "Christmas" }
 Lib.Themes = {
 	Default = table.clone(RebornUI.Theme),
 	-- black and champagne gold
@@ -182,7 +184,20 @@ Lib.Themes = {
 		Stroke = rgb(222, 225, 232), Text = rgb(20, 22, 28), TextDim = rgb(90, 96, 110),
 		TextMuted = rgb(150, 155, 168), Knob = rgb(255, 255, 255),
 	},
+	-- pine green and candy red, with snow and string lights
+	Christmas = {
+		Accent = rgb(230, 48, 62), Accent2 = rgb(255, 126, 88), Background = rgb(9, 19, 16),
+		Sidebar = rgb(14, 28, 23), Section = rgb(20, 38, 32), Element = rgb(30, 52, 44),
+		ElementHover = rgb(40, 66, 56), Stroke = rgb(41, 66, 57), Text = rgb(246, 250, 247),
+		TextDim = rgb(163, 188, 177), TextMuted = rgb(104, 132, 120), Success = rgb(52, 199, 110),
+		Warning = rgb(245, 196, 81), Error = rgb(255, 99, 99),
+		Effects = { Snow = true, SnowCap = true, Lights = true, ClickBurst = true },
+		BorderColors = { rgb(230, 48, 62), rgb(250, 250, 250), rgb(46, 175, 98), rgb(245, 196, 81), rgb(230, 48, 62) },
+	},
 }
+
+-- theme keys that change more than colours; ApplyTheme handles them
+local THEME_EXTRAS = { Effects = true, BorderColors = true }
 
 local AUTO_X = Enum.AutomaticSize.X
 local AUTO_Y = Enum.AutomaticSize.Y
@@ -514,14 +529,28 @@ local function AccentSequence()
 	return ColorSequence.new(theme.Accent, SecondAccent(theme))
 end
 
+-- the window border can have its own colours (a theme's BorderColors)
+local function BorderSequence()
+	local colors = Lib.BorderColors
+	if type(colors) ~= "table" or #colors < 2 then
+		return nil
+	end
+	local points = {}
+	for index, color in ipairs(colors) do
+		table.insert(points, ColorSequenceKeypoint.new((index - 1) / (#colors - 1), color))
+	end
+	return ColorSequence.new(points)
+end
+
 local function RefreshGradients()
 	local sequence = AccentSequence()
+	local border = BorderSequence()
 	for index = #accentGradients, 1, -1 do
 		local gradient = accentGradients[index]
 		if gradient.Parent == nil then
 			table.remove(accentGradients, index)
 		else
-			gradient.Color = sequence
+			gradient.Color = (gradient.Name == "BorderGradient" and border) or sequence
 		end
 	end
 end
@@ -2468,6 +2497,300 @@ end
 local Window: any = {}
 Window.__index = Window
 
+--==============================================================================
+-- Seasonal effects: falling snow, snow on the window, string lights, click burst
+--==============================================================================
+
+local SNOW_WHITE = Color3.fromRGB(255, 255, 255)
+local SNOW_SHADE = Color3.fromRGB(196, 216, 230)
+local LIGHT_COLORS = {
+	Color3.fromRGB(255, 77, 87), Color3.fromRGB(255, 205, 92),
+	Color3.fromRGB(74, 214, 124), Color3.fromRGB(96, 178, 255),
+}
+
+local function Random01(low, high)
+	return low + math.random() * (high - low)
+end
+
+-- one snowflake: a small round dot, or a spinning snowflake icon
+local function MakeFlake(parent, size, icon)
+	if icon then
+		local image, rectOffset, rectSize = ResolveIcon("snowflake")
+		if image then
+			local flake = Create("ImageLabel", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(size, size),
+				BackgroundTransparency = 1,
+				Image = image,
+				ImageColor3 = SNOW_WHITE,
+				ImageTransparency = 1,
+				Parent = parent,
+			})
+			if rectOffset then
+				flake.ImageRectOffset = rectOffset
+				flake.ImageRectSize = rectSize
+			end
+			return flake, "ImageTransparency"
+		end
+	end
+	return Create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = SNOW_WHITE,
+		BackgroundTransparency = 1,
+		Parent = parent,
+	}, { Round() }), "BackgroundTransparency"
+end
+
+-- A layer of falling snow. inside = the faint layer behind the menu's own content.
+local function MakeSnow(parent, count, inside)
+	local layer: any = { Alpha = 0, Flakes = {}, Inside = inside }
+	layer.Frame = Create("Frame", {
+		Name = "Snow",
+		Position = inside and UDim2.fromOffset(8, 8) or UDim2.new(),
+		Size = inside and UDim2.new(1, -16, 1, -16) or UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 0,
+		Parent = parent,
+	})
+	for index = 1, count do
+		local depth = Random01(0.35, 1) -- near flakes are bigger, brighter and faster
+		local icon = index % 3 == 0
+		local size = icon and math.floor(8 + depth * (inside and 6 or 12)) or math.floor(2 + depth * (inside and 2 or 4))
+		local object, property = MakeFlake(layer.Frame, size, icon)
+		table.insert(layer.Flakes, {
+			Object = object,
+			Property = property,
+			X = math.random(),
+			Y = Random01(-1, 0.05), -- starts above the top so the snow falls in
+			Speed = (inside and 14 or 30) + depth * (inside and 22 or 60),
+			Sway = Random01(6, 22),
+			Phase = Random01(0, 6.28),
+			Spin = icon and Random01(-50, 50) or 0,
+			Opacity = depth * (inside and 0.26 or 0.85),
+		})
+	end
+	return layer
+end
+
+local function StepSnow(layer, delta, visible)
+	if visible then
+		layer.Alpha = math.min(1, layer.Alpha + delta / 0.5)
+	else
+		layer.Alpha = math.max(0, layer.Alpha - delta / 0.3)
+	end
+	if layer.Alpha <= 0 then
+		if layer.Frame.Visible then
+			-- the next time the menu opens the snow falls in from the top again
+			layer.Frame.Visible = false
+			for _, flake in ipairs(layer.Flakes) do
+				flake.Y = Random01(-1, 0.05)
+			end
+		end
+		return
+	end
+	layer.Frame.Visible = true
+	local height = math.max(layer.Frame.AbsoluteSize.Y, 100)
+	local now = os.clock()
+	for _, flake in ipairs(layer.Flakes) do
+		flake.Y = flake.Y + flake.Speed * delta / height
+		if flake.Y > 1.03 then
+			flake.Y = -0.04
+			flake.X = math.random()
+		end
+		local object = flake.Object
+		object.Position = UDim2.new(flake.X, math.sin(now * 0.8 + flake.Phase) * flake.Sway, flake.Y, 0)
+		if flake.Spin ~= 0 then
+			object.Rotation = (now * flake.Spin) % 360
+		end
+		-- fades out near the bottom
+		local edge = math.clamp((1 - flake.Y) / 0.18, 0, 1)
+		object[flake.Property] = 1 - flake.Opacity * layer.Alpha * edge
+	end
+end
+
+-- soft mounds of snow that build up along the top edge, tucked behind the window
+local function MakeSnowCap(holder)
+	local cap: any = { Alpha = 0, Grow = 0, Mounds = {} }
+	cap.Frame = Create("Frame", {
+		Name = "SnowCap",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 0,
+		Parent = holder,
+	})
+	for row = 1, 2 do
+		local count = row == 1 and 13 or 15
+		for index = 1, count do
+			local height = Random01(14, 36) + (row == 1 and 5 or 0)
+			local mound = Create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.07 + 0.86 * (index - 1) / (count - 1), 0, 0, height / 2),
+				Size = UDim2.new(Random01(0.062, 0.092), 0, 0, height),
+				BackgroundColor3 = row == 1 and SNOW_SHADE or SNOW_WHITE,
+				BackgroundTransparency = 1,
+				Parent = cap.Frame,
+			}, { Round() })
+			table.insert(cap.Mounds, { mound, height })
+		end
+	end
+	return cap
+end
+
+local function StepSnowCap(cap, delta, visible)
+	local alpha = math.clamp(cap.Alpha + (visible and delta / 0.35 or -delta / 0.2), 0, 1)
+	if alpha == 0 and cap.Alpha == 0 then
+		cap.Grow = 0
+		return
+	end
+	local grow = visible and math.min(1, cap.Grow + delta / 12) or cap.Grow
+	if alpha == cap.Alpha and grow == cap.Grow then
+		return
+	end
+	cap.Alpha, cap.Grow = alpha, grow
+	local eased = 0.3 + 0.7 * (1 - (1 - grow) * (1 - grow))
+	for _, entry in ipairs(cap.Mounds) do
+		local mound, height = entry[1], entry[2]
+		mound.BackgroundTransparency = 1 - alpha
+		mound.Position = UDim2.new(mound.Position.X.Scale, 0, 0, height / 2 - (height / 2 - 1) * eased)
+	end
+end
+
+-- small bulbs hanging from the top edge of the window; they twinkle in turn
+local function MakeLights(holder)
+	local lights: any = { Alpha = 0, Bulbs = {} }
+	lights.Frame = Create("Frame", {
+		Name = "Lights",
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -40, 0, 14),
+		BackgroundTransparency = 1,
+		ZIndex = 7,
+		Parent = holder,
+	})
+	local count = 18
+	for index = 1, count do
+		local color = LIGHT_COLORS[(index - 1) % #LIGHT_COLORS + 1]
+		local x = (index - 1) / (count - 1)
+		local glow = Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(x, 0, 0, 7),
+			Size = UDim2.fromOffset(17, 17),
+			BackgroundColor3 = color,
+			BackgroundTransparency = 1,
+			Parent = lights.Frame,
+		}, { Round() })
+		local socket = Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(x, 0, 0, 0),
+			Size = UDim2.fromOffset(4, 4),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Theme = { BackgroundColor3 = "TextMuted" },
+			Parent = lights.Frame,
+		}, { Corner(1) })
+		local bulb = Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(x, 0, 0, 3),
+			Size = UDim2.fromOffset(6, 8),
+			BackgroundColor3 = color,
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+			Parent = lights.Frame,
+		}, { Round() })
+		table.insert(lights.Bulbs, { Glow = glow, Socket = socket, Bulb = bulb, Phase = index % 3 * 2.09 })
+	end
+	return lights
+end
+
+local function StepLights(lights, delta, visible)
+	local alpha = math.clamp(lights.Alpha + (visible and delta / 0.35 or -delta / 0.2), 0, 1)
+	if alpha == 0 and lights.Alpha == 0 then
+		return
+	end
+	lights.Alpha = alpha
+	local now = os.clock()
+	for _, entry in ipairs(lights.Bulbs) do
+		local level = 0.5 + 0.5 * math.sin(now * 2.2 + entry.Phase)
+		entry.Bulb.BackgroundTransparency = 1 - alpha * (0.45 + 0.55 * level)
+		entry.Glow.BackgroundTransparency = 1 - alpha * (Lib.Glow == false and 0 or 0.26 * level)
+		entry.Socket.BackgroundTransparency = 1 - alpha
+	end
+end
+
+-- a few flakes fly out from the pointer
+local function ClickBurst(window, position)
+	local holder = window._holder
+	local origin = (position - holder.AbsolutePosition) / math.max(window._scale.Scale, 0.01)
+	for index = 1, 7 do
+		local object, property = MakeFlake(holder, index % 2 == 0 and 11 or 4, index % 2 == 0)
+		object.ZIndex = 8
+		object.Position = UDim2.fromOffset(origin.X, origin.Y)
+		object[property] = 0.1
+		local angle = index / 7 * 6.28 + Random01(-0.3, 0.3)
+		local reach = Random01(16, 34)
+		Tween(object, {
+			Position = UDim2.fromOffset(origin.X + math.cos(angle) * reach, origin.Y + math.sin(angle) * reach + 10),
+			Rotation = Random01(-120, 120),
+			[property] = 1,
+		}, 0.65, Enum.EasingStyle.Quad)
+		task.delay(0.7, function()
+			object:Destroy()
+		end)
+	end
+end
+
+-- builds or removes a window's effects so they match RebornUI.Effects
+local function SyncEffects(window)
+	local fx = window._fx
+	local wanted = Lib.Effects
+	local amount = math.clamp(tonumber(Lib.SnowAmount) or 1, 0, 3)
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local function drop(key)
+		if fx[key] then
+			fx[key].Frame:Destroy()
+			fx[key] = nil
+		end
+	end
+	if not wanted.Snow or fx.Amount ~= amount then
+		drop("Screen")
+		drop("Inside")
+	end
+	fx.Amount = amount
+	if wanted.Snow and amount > 0 and not fx.Screen then
+		local share = touch and 0.5 or 1 -- fewer flakes on phones
+		fx.Screen = MakeSnow(window._gui, math.floor(80 * amount * share + 0.5), false)
+		fx.Inside = MakeSnow(window._main, math.floor(30 * amount * share + 0.5), true)
+	end
+	if not wanted.SnowCap then
+		drop("Cap")
+	elseif not fx.Cap then
+		fx.Cap = MakeSnowCap(window._holder)
+	end
+	if not wanted.Lights then
+		drop("Lights")
+	elseif not fx.Lights then
+		fx.Lights = MakeLights(window._holder)
+	end
+end
+
+local function StepEffects(window, delta)
+	local fx = window._fx
+	local visible = window.Visible
+	delta = math.min(delta, 0.1)
+	if fx.Screen then
+		StepSnow(fx.Screen, delta, visible)
+		StepSnow(fx.Inside, delta, visible)
+	end
+	if fx.Cap then
+		StepSnowCap(fx.Cap, delta, visible)
+	end
+	if fx.Lights then
+		StepLights(fx.Lights, delta, visible)
+	end
+end
+
 local Tab: any = {}
 Tab.__index = Tab
 
@@ -2496,6 +2819,7 @@ function RebornUI:CreateWindow(opts)
 		window.GamepadToggleKey = ParseKey(opts.GamepadToggleKey) or Enum.KeyCode.ButtonL3
 	end
 	window._notifications = {}
+	window._fx = {} -- seasonal effects, built by SyncEffects
 	window._navAction = "RebornUINav_" .. HttpService:GenerateGUID(false)
 	window.CommandPalette = opts.CommandPalette ~= false
 	-- "Columns" (two columns of groupboxes, default) or "List" (one column, full-width rows)
@@ -2635,11 +2959,18 @@ function RebornUI:CreateWindow(opts)
 		Parent = border,
 	})
 	local borderGradient = AccentGradient(borderStroke, 0)
-	borderGradient.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.62, 1),
-		NumberSequenceKeypoint.new(1, 0.15),
-	})
+	borderGradient.Name = "BorderGradient"
+	function window._renderBorderColors()
+		local colors = BorderSequence()
+		borderGradient.Color = colors or AccentSequence()
+		-- a theme's own border colours show all the way round; the accent is a moving light
+		borderGradient.Transparency = colors and NumberSequence.new(0.1) or NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.62, 1),
+			NumberSequenceKeypoint.new(1, 0.15),
+		})
+	end
+	window._renderBorderColors()
 	window.AnimatedBorder = opts.AnimatedBorder ~= false
 	function window._renderBorder(time)
 		local on = window.Visible and window.AnimatedBorder and Lib.AnimatedBorder ~= false
@@ -3598,6 +3929,22 @@ function RebornUI:CreateWindow(opts)
 		end)
 	end
 
+	-- seasonal effects
+	Connect(window, RunService.RenderStepped, function(delta)
+		StepEffects(window, delta)
+	end)
+	Connect(window, UserInputService.InputBegan, function(input)
+		if not Lib.Effects.ClickBurst or not window.Visible or not IsClick(input) then
+			return
+		end
+		local position = PointerPosition(input)
+		local corner = main.AbsolutePosition
+		local far = corner + main.AbsoluteSize
+		if position.X > corner.X and position.Y > corner.Y and position.X < far.X and position.Y < far.Y then
+			ClickBurst(window, position)
+		end
+	end)
+
 	AddHook(window, function()
 		if window._setPageIconColor then
 			window._setPageIconColor(Lib.Theme.Accent, 0.3)
@@ -3609,6 +3956,7 @@ function RebornUI:CreateWindow(opts)
 	end
 
 	table.insert(Lib.Windows, window)
+	SyncEffects(window)
 	window:_setNotifySide(opts.NotifySide or Lib.NotifySide)
 
 	if window.Visible then
@@ -5438,6 +5786,13 @@ function Window:Destroy()
 	ClosePopup()
 	self.Visible = false
 	self:_animate(false)
+	-- its connections are gone, so the effects can't fade out on their own
+	for _, effect in pairs(self._fx) do
+		if type(effect) == "table" then
+			effect.Frame:Destroy()
+		end
+	end
+	self._fx = {}
 	self._destroyed = true
 	if self.Loader then
 		self.Loader:Destroy()
@@ -9934,6 +10289,31 @@ function RebornUI:SetAnimatedBorder(enabled)
 	end
 end
 
+-- SetEffects({ Snow = true, SnowCap = true, Lights = true, ClickBurst = true }); keys left out stay as they are
+function RebornUI:SetEffects(changes)
+	for key, value in pairs(changes) do
+		if Lib.Effects[key] ~= nil then
+			Lib.Effects[key] = value and true or false
+		else
+			warn("[RebornUI] Unknown effect: " .. tostring(key))
+		end
+	end
+	for _, window in ipairs(Lib.Windows) do
+		SyncEffects(window)
+	end
+	for _, fn in ipairs(Lib._themeListeners) do
+		SafeCall(fn, "effects")
+	end
+end
+
+-- falling snow on / off; amount: 1 = normal, 2 = twice as much
+function RebornUI:SetSnow(enabled, amount)
+	if amount ~= nil then
+		Lib.SnowAmount = math.clamp(tonumber(amount) or 1, 0, 3)
+	end
+	self:SetEffects({ Snow = enabled })
+end
+
 function RebornUI:SetAccent(color)
 	self:SetTheme({ Accent = color })
 end
@@ -10085,13 +10465,25 @@ function RebornUI:ApplyTheme(name)
 	end
 	local changes = table.clone(Lib.Themes.Default)
 	for key, value in pairs(preset) do
-		changes[key] = value
+		if not THEME_EXTRAS[key] then
+			changes[key] = value
+		end
 	end
 	if preset.Accent2 == nil then
 		changes.Accent2 = false
 	end
 	Lib.ThemeName = name
+	-- a theme can also bring border colours and seasonal effects
+	Lib.BorderColors = preset.BorderColors
+	local effects = type(preset.Effects) == "table" and preset.Effects or {}
+	for key in pairs(Lib.Effects) do
+		Lib.Effects[key] = effects[key] == true
+	end
 	self:SetTheme(changes)
+	for _, window in ipairs(Lib.Windows) do
+		window._renderBorderColors()
+		SyncEffects(window)
+	end
 	for _, fn in ipairs(Lib._themeListeners) do
 		SafeCall(fn, "applied")
 	end
@@ -10166,6 +10558,25 @@ function RebornUI:AddThemeSettings(target, opts)
 			end
 		end,
 	})
+	local snow = box:AddToggle(prefix .. "Snow", {
+		Text = "Falling snow",
+		Default = Lib.Effects.Snow,
+		Callback = function(value)
+			if not applying then
+				Lib:SetSnow(value)
+			end
+		end,
+	})
+	local festive = box:AddToggle(prefix .. "Festive", {
+		Text = "Festive extras",
+		Tooltip = "Snow on the window, string lights and a burst when you click",
+		Default = Lib.Effects.Lights,
+		Callback = function(value)
+			if not applying then
+				Lib:SetEffects({ SnowCap = value, Lights = value, ClickBurst = value })
+			end
+		end,
+	})
 	box:AddButton({
 		Text = "Reset theme",
 		Func = function()
@@ -10174,7 +10585,16 @@ function RebornUI:AddThemeSettings(target, opts)
 	})
 
 	table.insert(Lib._themeListeners, function(reason)
+		if applying then
+			return
+		end
 		applying = true
+		snow:SetValue(Lib.Effects.Snow)
+		festive:SetValue(Lib.Effects.Lights)
+		if reason == "effects" then
+			applying = false
+			return
+		end
 		if reason == "registered" then
 			preset:SetValues(table.clone(Lib.ThemeOrder))
 		end

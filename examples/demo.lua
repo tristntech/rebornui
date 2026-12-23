@@ -1,5 +1,5 @@
 --==============================================================================
--- RebornUI demo (v2.3)
+-- RebornUI demo (v2.4)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
@@ -13,6 +13,13 @@ local LocalPlayer = Players.LocalPlayer
 
 local Options = RebornUI.Options
 local Toggles = RebornUI.Toggles
+
+-- Christmas look: snow, string lights and snow on the window.
+-- Set this to false for the normal blue theme.
+local CHRISTMAS = true
+if CHRISTMAS then
+	RebornUI:ApplyTheme("Christmas")
+end
 
 local function getHumanoid()
 	local character = LocalPlayer.Character
@@ -741,6 +748,17 @@ Look:AddToggle("Look_Border", {
 	Default = true,
 	Callback = function(value)
 		Library:SetAnimatedBorder(value)
+	end,
+})
+Look:AddSlider("Look_SnowAmount", {
+	Text = "Snow amount",
+	Description = "Needs falling snow on (Theme)",
+	Min = 25,
+	Max = 200,
+	Default = 100,
+	Suffix = "%",
+	Callback = function(value)
+		Library:SetSnow(Library.Effects.Snow, value / 100)
 	end,
 })
 Look:AddButton({

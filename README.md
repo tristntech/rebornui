@@ -24,7 +24,8 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 - **Keybind list** panel showing which binds are active.
 - **Tooltips**, disabled tooltips and "risky" (red) elements.
 - **Configs**: export every element with an id as JSON and load it back, or add a whole config manager (save, load, delete, load on start, import / export) with one call.
-- **Live theming**: 8 built-in themes (Default, Luxe black and gold, Midnight, Ocean, Rose, Emerald, Mono, Light), a ready-made theme settings groupbox, and `RebornUI:SetTheme({...})` recolours everything with a tween. Gradients, glow and the border shimmer can each be turned off.
+- **Live theming**: 9 built-in themes (Default, Luxe black and gold, Midnight, Ocean, Rose, Emerald, Mono, Light, Christmas), a ready-made theme settings groupbox, and `RebornUI:SetTheme({...})` recolours everything with a tween. Gradients, glow and the border shimmer can each be turned off.
+- **Christmas theme**: `RebornUI:ApplyTheme("Christmas")` adds falling snow while the menu is open, snow building up on the window, twinkling string lights, a festive border and a little burst of snowflakes when you click. Each effect can be turned off, or used with any other theme.
 - **Icons**: 252 [Lucide](https://lucide.dev) icons by name (`"crosshair"`, `"eye"`, `"settings"`, ...), ready to use.
 - **Mobile**: a floating toggle button on touch devices, and the window scales down to fit small screens.
 
