@@ -65,7 +65,7 @@ local ICON_NAMES = {
 --==============================================================================
 
 local RebornUI = {
-	Version = "2.4.2",
+	Version = "2.5.0",
 
 	Flags = {},    -- [idx] = current value (every element with an idx/Flag)
 	Options = {},  -- [idx] = element object (everything except toggles)
@@ -97,6 +97,9 @@ local RebornUI = {
 	UppercaseHeaders = false, -- true = small uppercase groupbox titles
 	CollapsibleGroupboxes = false, -- every groupbox can be folded by clicking its header
 	StaggerAnimations = true, -- groupboxes fade in one after another when a page opens
+	Density = "Comfortable", -- "Compact" puts rows and groupboxes closer together, see SetDensity
+	LowEffects = false,     -- true = no snow, glow or animations, see SetLowEffects
+	UndoEnabled = true,     -- Ctrl+Z / Ctrl+Y undo and redo changes made in the menu
 	SnowAmount = 1,         -- how much snow falls (0.25 = a little, 2 = a lot)
 	Effects = { Snow = false, SnowCap = false, Lights = false, ClickBurst = false }, -- seasonal effects, see SetEffects
 	ClipboardFunction = nil, -- e.g. setclipboard; used by the colour picker's copy button
@@ -112,8 +115,8 @@ local RebornUI = {
 		ElementHover = Color3.fromRGB(38, 40, 49),
 		Stroke       = Color3.fromRGB(37, 39, 48),
 		Text         = Color3.fromRGB(236, 238, 243),
-		TextDim      = Color3.fromRGB(148, 153, 166),
-		TextMuted    = Color3.fromRGB(90, 95, 108),
+		TextDim      = Color3.fromRGB(164, 168, 180),
+		TextMuted    = Color3.fromRGB(124, 128, 139),
 		Knob         = Color3.fromRGB(255, 255, 255),
 		Success      = Color3.fromRGB(34, 197, 94),
 		Warning      = Color3.fromRGB(234, 179, 8),
@@ -126,6 +129,9 @@ local RebornUI = {
 	_lastCapture = 0,
 	_keybindControl = false,
 	_themeListeners = {},
+	_dense = {},           -- sizes that follow Density, see Dense
+	_shines = {},          -- moving light on progress bars: { frame, tween }
+	_favorites = {},       -- indexes shown on the Home page, in order
 }
 
 -- untyped alias used for dynamic fields (keeps the Luau type checker quiet)
@@ -146,50 +152,50 @@ Lib.Themes = {
 		Accent = rgb(212, 175, 108), Accent2 = rgb(246, 226, 172), Background = rgb(10, 9, 8),
 		Sidebar = rgb(13, 12, 10), Section = rgb(18, 16, 13), Element = rgb(28, 25, 20),
 		ElementHover = rgb(38, 34, 27), Stroke = rgb(46, 40, 30), Text = rgb(246, 239, 226),
-		TextDim = rgb(172, 160, 138), TextMuted = rgb(112, 102, 84), Knob = rgb(22, 19, 14),
+		TextDim = rgb(175, 163, 142), TextMuted = rgb(133, 124, 107), Knob = rgb(22, 19, 14),
 	},
 	Midnight = {
 		Accent = rgb(139, 92, 246), Background = rgb(10, 10, 16), Sidebar = rgb(13, 13, 21),
 		Section = rgb(17, 17, 27), Element = rgb(26, 26, 40), ElementHover = rgb(35, 35, 52),
-		Stroke = rgb(36, 36, 54), Text = rgb(237, 236, 248), TextDim = rgb(150, 148, 172),
-		TextMuted = rgb(92, 90, 115),
+		Stroke = rgb(36, 36, 54), Text = rgb(237, 236, 248), TextDim = rgb(165, 163, 185),
+		TextMuted = rgb(125, 124, 146),
 	},
 	Ocean = {
 		Accent = rgb(14, 165, 233), Background = rgb(9, 16, 24), Sidebar = rgb(11, 20, 30),
 		Section = rgb(14, 25, 37), Element = rgb(21, 35, 50), ElementHover = rgb(28, 45, 63),
-		Stroke = rgb(30, 46, 64), Text = rgb(230, 240, 248), TextDim = rgb(140, 163, 184),
-		TextMuted = rgb(84, 105, 126),
+		Stroke = rgb(30, 46, 64), Text = rgb(230, 240, 248), TextDim = rgb(152, 173, 192),
+		TextMuted = rgb(115, 133, 152),
 	},
 	Rose = {
 		Accent = rgb(244, 63, 94), Background = rgb(17, 12, 15), Sidebar = rgb(21, 15, 19),
 		Section = rgb(27, 19, 24), Element = rgb(38, 27, 33), ElementHover = rgb(49, 35, 43),
-		Stroke = rgb(52, 36, 45), Text = rgb(246, 236, 240), TextDim = rgb(176, 150, 160),
-		TextMuted = rgb(115, 92, 102),
+		Stroke = rgb(52, 36, 45), Text = rgb(246, 236, 240), TextDim = rgb(186, 162, 171),
+		TextMuted = rgb(144, 124, 132),
 	},
 	Emerald = {
 		Accent = rgb(16, 185, 129), Background = rgb(10, 15, 13), Sidebar = rgb(12, 19, 16),
 		Section = rgb(16, 24, 21), Element = rgb(23, 34, 30), ElementHover = rgb(31, 45, 39),
-		Stroke = rgb(32, 46, 41), Text = rgb(232, 243, 238), TextDim = rgb(143, 166, 156),
-		TextMuted = rgb(86, 108, 99),
+		Stroke = rgb(32, 46, 41), Text = rgb(232, 243, 238), TextDim = rgb(152, 174, 164),
+		TextMuted = rgb(114, 134, 125),
 	},
 	Mono = {
 		Accent = rgb(229, 229, 229), Background = rgb(12, 12, 12), Sidebar = rgb(15, 15, 15),
 		Section = rgb(20, 20, 20), Element = rgb(30, 30, 30), ElementHover = rgb(40, 40, 40),
-		Stroke = rgb(40, 40, 40), Text = rgb(240, 240, 240), TextDim = rgb(150, 150, 150),
-		TextMuted = rgb(95, 95, 95), Knob = rgb(18, 18, 18),
+		Stroke = rgb(40, 40, 40), Text = rgb(240, 240, 240), TextDim = rgb(167, 167, 167),
+		TextMuted = rgb(127, 127, 127), Knob = rgb(18, 18, 18),
 	},
 	Light = {
 		Accent = rgb(37, 99, 235), Background = rgb(244, 245, 248), Sidebar = rgb(236, 238, 242),
 		Section = rgb(255, 255, 255), Element = rgb(240, 241, 245), ElementHover = rgb(229, 231, 237),
-		Stroke = rgb(222, 225, 232), Text = rgb(20, 22, 28), TextDim = rgb(90, 96, 110),
-		TextMuted = rgb(150, 155, 168), Knob = rgb(255, 255, 255),
+		Stroke = rgb(222, 225, 232), Text = rgb(20, 22, 28), TextDim = rgb(78, 83, 96),
+		TextMuted = rgb(112, 116, 127), Knob = rgb(255, 255, 255),
 	},
 	-- deep red and candy red, with snow and string lights
 	Christmas = {
 		Accent = rgb(244, 58, 70), Accent2 = rgb(255, 126, 88), Background = rgb(28, 8, 12),
 		Sidebar = rgb(38, 11, 16), Section = rgb(50, 15, 21), Element = rgb(72, 24, 31),
 		ElementHover = rgb(92, 33, 41), Stroke = rgb(92, 36, 44), Text = rgb(255, 246, 244),
-		TextDim = rgb(217, 174, 174), TextMuted = rgb(158, 108, 111), Success = rgb(52, 199, 110),
+		TextDim = rgb(217, 174, 174), TextMuted = rgb(167, 120, 123), Success = rgb(52, 199, 110),
 		Warning = rgb(245, 196, 81), Error = rgb(255, 122, 112),
 		Effects = { Snow = true, SnowCap = true, Lights = true, ClickBurst = true },
 		BorderColors = { rgb(230, 48, 62), rgb(250, 250, 250), rgb(46, 175, 98), rgb(245, 196, 81), rgb(230, 48, 62) },
@@ -286,6 +292,9 @@ local function Create(className: any, props: any, children: any): any
 end
 
 local function Tween(object, props, time, style, direction): any
+	if Lib.LowEffects then
+		time = 0
+	end
 	local tween = TweenService:Create(
 		object,
 		TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out),
@@ -297,7 +306,7 @@ end
 
 -- Tween, or set instantly when time == 0
 local function Animate(object, props, time, style, direction): any
-	if time == 0 then
+	if time == 0 or Lib.LowEffects then
 		for key, value in pairs(props) do
 			object[key] = value
 		end
@@ -340,6 +349,17 @@ local function List(padding, direction, hAlign, vAlign): any
 		VerticalAlignment = vAlign or Enum.VerticalAlignment.Top,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
+end
+
+-- a size that depends on RebornUI.Density
+local function Dense(object, property, comfortable, compact)
+	object[property] = Lib.Density == "Compact" and compact or comfortable
+	table.insert(Lib._dense, { object, property, comfortable, compact })
+	return object
+end
+
+local function DenseList(comfortable, compact)
+	return Dense(List(comfortable), "Padding", UDim.new(0, comfortable), UDim.new(0, compact))
 end
 
 local function Label(props: any): any
@@ -439,6 +459,7 @@ local function OnDrag(owner, hitbox, onStart, onMove, onEnd)
 	Connect(owner, hitbox.InputBegan, function(input)
 		if IsClick(input) then
 			dragging = true
+			Lib._beginStep(true)
 			if onStart then
 				onStart(PointerPosition(input))
 			end
@@ -460,6 +481,9 @@ local function OnDrag(owner, hitbox, onStart, onMove, onEnd)
 end
 
 local function Ripple(window, button)
+	if Lib.LowEffects then
+		return
+	end
 	local mouse = UserInputService:GetMouseLocation()
 	local factor = window:_unscale(1)
 	local relative = (mouse - ScreenPosition(button)) * factor
@@ -697,7 +721,7 @@ local function MakeGlow(parent, spread, zIndex, radius)
 end
 
 local function GlowAmount(on, strength)
-	if not on or Lib.Glow == false then
+	if not on or Lib.Glow == false or Lib.LowEffects then
 		return 1
 	end
 	return strength or 0.6
@@ -747,6 +771,50 @@ local function MakeBubble(knob)
 		Tween(scale, { Scale = value and 1 or 0.8 }, 0.22, Enum.EasingStyle.Back)
 	end
 	return label, setShown
+end
+
+-- the value of a slider as a box you can type in; it lights up under the mouse
+local function ValueBox(window, holder, object)
+	local box = Create("TextBox", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 7, 0, 0),
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = AUTO_X,
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		FontFace = MonoFont(),
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 4,
+		Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
+		Parent = holder,
+	}, { Corner(6), Padding(0, 7, 0, 7) })
+	local stroke = Stroke("Accent", 1, 1)
+	stroke.Parent = box
+	local hovered = false
+	local function render()
+		local focused = box:IsFocused()
+		Tween(box, { BackgroundTransparency = (focused or (hovered and not object.Disabled)) and 0 or 1 }, 0.15)
+		Tween(stroke, { Transparency = focused and 0 or 1 }, 0.15)
+	end
+	Connect(window, holder.MouseEnter, function()
+		hovered = true
+		render()
+	end)
+	Connect(window, holder.MouseLeave, function()
+		hovered = false
+		render()
+	end)
+	Connect(window, box.Focused, function()
+		task.defer(render)
+	end)
+	Connect(window, box.FocusLost, function()
+		task.defer(render)
+	end)
+	window:_attachTooltip(box, function()
+		return not object.Disabled and not box:IsFocused() and "Click to type a value" or nil
+	end)
+	return box
 end
 
 -- tick dots along a slider track: Ticks = true (one per step, up to 20) or a number of gaps
@@ -982,6 +1050,176 @@ local function KeyLabel(key)
 end
 
 --==============================================================================
+-- Undo history
+--==============================================================================
+
+-- Everything that changes between two clicks (or key presses) is one step, so a slider
+-- drag, a loaded config or a theme goes back in one go.
+local History: any = {
+	Undo = {}, Redo = {},
+	Gesture = 0, Started = -1, Time = -1, Held = false, Busy = false,
+	Kinds = {
+		Toggle = true, Slider = true, RangeSlider = true, Dropdown = true,
+		Input = true, ColorPicker = true, KeyPicker = true, Segmented = true,
+	},
+}
+
+function History.Begin(held)
+	local now = os.clock()
+	-- a click reaches us through several signals; only the first one starts a step
+	if now - History.Started > 0.01 then
+		History.Started = now
+		History.Gesture = History.Gesture + 1
+	end
+	History.Time = now
+	History.Held = held == true or History.Held
+end
+
+Lib._beginStep = History.Begin -- OnDrag is defined above this
+
+-- later changes go into a new step
+function History.Cut()
+	History.Gesture = History.Gesture + 1
+end
+
+function History.Snapshot(object)
+	local value = object.Value
+	return {
+		Value = type(value) == "table" and table.clone(value) or value,
+		Transparency = object.Transparency,
+		Mode = object.Mode,
+	}
+end
+
+function History.Same(a, b)
+	if a.Transparency ~= b.Transparency or a.Mode ~= b.Mode then
+		return false
+	end
+	local x, y = a.Value, b.Value
+	if type(x) == "table" and type(y) == "table" then
+		for key, value in pairs(x) do
+			if y[key] ~= value then
+				return false
+			end
+		end
+		for key, value in pairs(y) do
+			if x[key] ~= value then
+				return false
+			end
+		end
+		return true
+	end
+	if typeof(x) == "Color3" and typeof(y) == "Color3" then
+		return ToHex(x) == ToHex(y)
+	end
+	return x == y
+end
+
+-- puts a snapshot back on an element
+function History.Apply(object, snapshot)
+	local value = snapshot.Value
+	if type(value) == "table" then
+		value = table.clone(value)
+	end
+	if object.Type == "ColorPicker" then
+		object:SetValueRGB(value, snapshot.Transparency)
+	elseif object.Type == "KeyPicker" then
+		object:SetValue({ value, snapshot.Mode })
+	else
+		object:SetValue(value)
+	end
+end
+
+-- remembers the value an element had before a change made in the open menu
+function History.Track(object)
+	if object._mirrorOf or not History.Kinds[object.Type] then
+		return
+	end
+	local before = object._snapshot
+	local now = History.Snapshot(object)
+	object._snapshot = now
+	if before == nil or History.Busy or Lib.UndoEnabled == false or object.NoUndo or History.Same(before, now) then
+		return
+	end
+	local clock = os.clock()
+	local open = false
+	for _, window in ipairs(Lib.Windows) do
+		open = open or window.Visible
+	end
+	-- changes scripts make on their own are left out
+	if not open or not (History.Held or clock - History.Time < 0.5) then
+		return
+	end
+	local last = History.Undo[#History.Undo]
+	local typing = last and object.Type == "Input" and #last.Items == 1
+		and last.Items[1].Object == object and clock - last.Time < 1.5
+	if last and (last.Gesture == History.Gesture or typing) then
+		last.Time = clock
+		last.Gesture = History.Gesture
+		for _, item in ipairs(last.Items) do
+			if item.Object == object then
+				return
+			end
+		end
+	else
+		last = { Items = {}, Time = clock, Gesture = History.Gesture }
+		table.insert(History.Undo, last)
+		if #History.Undo > 60 then
+			table.remove(History.Undo, 1)
+		end
+	end
+	table.insert(last.Items, { Object = object, Before = before })
+	History.Redo = {}
+end
+
+-- Ctrl+Z and friends must not also press a keybind that sits on Z or Y
+function History.IsShortcut(input)
+	if Lib.UndoEnabled == false or (input.KeyCode ~= Enum.KeyCode.Z and input.KeyCode ~= Enum.KeyCode.Y) then
+		return false
+	end
+	if not (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) then
+		return false
+	end
+	for _, window in ipairs(Lib.Windows) do
+		if window.Visible then
+			return true
+		end
+	end
+	return false
+end
+
+-- moves one step from one list to the other. Returns the elements it changed
+function History.Step(from, to)
+	local items
+	repeat
+		local step = table.remove(from)
+		if not step then
+			return nil
+		end
+		items = {}
+		for _, item in ipairs(step.Items) do
+			if not item.Object._destroyed then
+				-- theme presets first, their colours after them
+				table.insert(items, item.Object._loadFirst and 1 or #items + 1, item)
+			end
+		end
+	until #items > 0
+	local back = {}
+	for _, item in ipairs(items) do
+		table.insert(back, { Object = item.Object, Before = History.Snapshot(item.Object) })
+	end
+	History.Busy = true
+	for _, item in ipairs(items) do
+		if not History.Same(History.Snapshot(item.Object), item.Before) then
+			pcall(History.Apply, item.Object, item.Before)
+		end
+	end
+	History.Busy = false
+	table.insert(to, { Items = back, Time = -1, Gesture = -1 })
+	return items
+end
+
+--==============================================================================
 -- Element base
 --==============================================================================
 
@@ -991,6 +1229,20 @@ Element.__index = Element
 local function SyncFlag(object)
 	if object.Idx then
 		Lib.Flags[object.Idx] = object.Value
+	end
+	History.Track(object)
+	-- copies on the Home page follow the real element
+	for _, mirror in ipairs(object._mirrors or {}) do
+		if mirror.Min ~= nil and mirror.Max ~= nil then
+			mirror.Min, mirror.Max = object.Min, object.Max
+		end
+		local snapshot = History.Snapshot(object)
+		if not History.Same(History.Snapshot(mirror), snapshot) then
+			History.Apply(mirror, snapshot)
+		end
+	end
+	if object.Type == "Toggle" and object._window then
+		object._window:_touch()
 	end
 end
 
@@ -1011,6 +1263,9 @@ local function NewElement(kind, idx, opts)
 		Description = opts.Description,
 		Help = opts.Help,
 		NoContextMenu = opts.ContextMenu == false,
+		NoUndo = opts.Undo == false,
+		_opts = opts,
+		_mirrorOf = opts._mirrorOf,
 		_changed = {},
 	}, Element)
 	object.Flag = object.Idx
@@ -1025,6 +1280,12 @@ local function RegisterIdx(object, registry)
 	Lib[registry][idx] = object
 	Lib._all[idx] = object
 	Lib.Flags[idx] = object.Value
+	-- a favourite that was waiting for its element
+	if table.find(Lib._favorites, idx) then
+		for _, window in ipairs(Lib.Windows) do
+			window:_touch()
+		end
+	end
 end
 
 function Element:_emit(value)
@@ -1052,6 +1313,9 @@ function Element:SetDisabled(disabled)
 	self.Disabled = disabled and true or false
 	if self._render then
 		self._render(false)
+	end
+	for _, mirror in ipairs(self._mirrors or {}) do
+		mirror:SetDisabled(disabled)
 	end
 	return self
 end
@@ -1083,6 +1347,7 @@ function Element:Get()
 end
 
 function Element:Destroy()
+	self._destroyed = true
 	local idx = self.Idx
 	if idx then
 		Lib.Options[idx] = nil
@@ -1098,8 +1363,17 @@ function Element:Destroy()
 			break
 		end
 	end
+	for index, entry in ipairs(self._entries or {}) do
+		if entry.Object == self then
+			table.remove(self._entries, index)
+			break
+		end
+	end
 	if self._frame then
 		self._frame:Destroy()
+	end
+	for _, window in ipairs(Lib.Windows) do
+		window:_touch()
 	end
 end
 
@@ -1201,6 +1475,9 @@ local function PopupShadow(parent)
 end
 
 local function RefreshKeybindList()
+	for _, window in ipairs(Lib.Windows) do
+		window:_touch() -- the Home page lists keybinds too
+	end
 	local frame = Lib.KeybindFrame
 	if not frame or not frame.Parent then
 		return
@@ -1261,6 +1538,7 @@ local function HookInput()
 	inputHooked = true
 
 	Connect(Lib, UserInputService.InputBegan, function(input)
+		History.Begin(IsClick(input))
 		if input.UserInputType == MB1 or input.UserInputType == TOUCH then
 			if activePopup then
 				local position = PointerPosition(input)
@@ -1293,6 +1571,9 @@ local function HookInput()
 		if UserInputService:GetFocusedTextBox() then
 			return
 		end
+		if History.IsShortcut(input) then
+			return
+		end
 		for _, keybind in ipairs(Keybinds) do
 			if keybind:_matches(input) then
 				keybind:_press()
@@ -1301,6 +1582,10 @@ local function HookInput()
 	end)
 
 	Connect(Lib, UserInputService.InputEnded, function(input)
+		History.Time = os.clock()
+		if IsClick(input) then
+			History.Held = false
+		end
 		for _, keybind in ipairs(Keybinds) do
 			if keybind:_matches(input) then
 				keybind:_release()
@@ -1354,20 +1639,33 @@ local function BuildKeyPicker(window, parent, idx, opts, layoutOrder, owner, syn
 	}, {
 		Corner(6),
 		Padding(0, 8, 0, 8),
-		Create("UISizeConstraint", { MinSize = Vector2.new(40, 0) }),
+		Create("UISizeConstraint", { MinSize = Vector2.new(34, 0) }),
 	})
 	local stroke = Stroke()
 	stroke.Parent = button
 	picker._button = button
+	-- shown instead of a text while no key is set
+	local emptyIcon, setEmptyColor = MakeIcon(button, "keyboard", 14, 9, 1.5)
+	emptyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	emptyIcon.Position = UDim2.fromScale(0.5, 0.5)
+	window:_attachTooltip(button, function()
+		if picker.Listening then
+			return "Press a key, or Backspace to clear"
+		end
+		return picker._key == nil and "Click to set a key" or nil
+	end)
 
 	function picker._render()
 		local theme = Lib.Theme
-		button.Text = picker.Listening and "..." or KeyLabel(picker._key)
+		local empty = picker._key == nil and not picker.Listening
+		button.Text = picker.Listening and "..." or (empty and "" or KeyLabel(picker._key))
+		emptyIcon.Visible = empty
 		local color = picker.Listening and theme.Accent or theme.TextDim
 		if picker.Disabled then
 			color = theme.TextMuted
 		end
 		Tween(button, { TextColor3 = color }, 0.15)
+		setEmptyColor(color, 0.15)
 		Tween(stroke, { Color = picker.Listening and theme.Accent or theme.Stroke }, 0.15)
 	end
 
@@ -1387,6 +1685,15 @@ local function BuildKeyPicker(window, parent, idx, opts, layoutOrder, owner, syn
 			self.Mode = mode
 			self.Toggled = false
 			self._held = false
+			History.Track(self)
+			if self._mirrorOf and self._mirrorOf.Mode ~= mode then
+				self._mirrorOf:SetMode(mode)
+			end
+			for _, mirror in ipairs(self._mirrors or {}) do
+				if mirror.Mode ~= mode then
+					mirror:SetMode(mode)
+				end
+			end
 			RefreshKeybindList()
 		end
 		return self
@@ -1444,7 +1751,7 @@ local function BuildKeyPicker(window, parent, idx, opts, layoutOrder, owner, syn
 
 	function picker:_matches(input)
 		local key = self._key
-		if key == nil or self.Listening or self.Disabled then
+		if key == nil or self.Listening or self.Disabled or self._mirrorOf then
 			return false
 		end
 		if key.EnumType == Enum.KeyCode then
@@ -1546,6 +1853,7 @@ local function BuildKeyPicker(window, parent, idx, opts, layoutOrder, owner, syn
 	Connect(window, button.MouseEnter, function()
 		if not picker.Listening then
 			Tween(button, { TextColor3 = Lib.Theme.Text }, 0.15)
+			setEmptyColor(Lib.Theme.Text, 0.15)
 		end
 	end)
 	Connect(window, button.MouseLeave, function()
@@ -1560,6 +1868,7 @@ local function BuildKeyPicker(window, parent, idx, opts, layoutOrder, owner, syn
 	HookInput()
 	table.insert(Keybinds, picker)
 	RegisterIdx(picker, "Options")
+	History.Track(picker) -- the first call only remembers the starting value
 	RefreshKeybindList()
 	return picker
 end
@@ -2095,7 +2404,11 @@ local function AddShine(parent)
 		TweenInfo.new(1.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
 		{ Offset = Vector2.new(1, 0) }
 	)
-	tween:Play()
+	table.insert(Lib._shines, { shine, tween })
+	shine.Visible = not Lib.LowEffects
+	if not Lib.LowEffects then
+		tween:Play()
+	end
 	return shine, tween
 end
 
@@ -2118,19 +2431,16 @@ local function ResetElement(object)
 	end
 end
 
-local function PasteElement(object, clip)
-	if object.Type == "ColorPicker" then
-		object:SetValueRGB(clip.Value, clip.Transparency)
-	elseif object.Type == "KeyPicker" then
-		object:SetValue({ clip.Value, clip.Mode })
-	else
-		object:SetValue(CloneValue(clip.Value))
-	end
-end
-
 local function OpenContextMenu(window, object, position)
 	ClosePopup()
+	object = object._mirrorOf or object -- a copy on the Home page stands for the real element
 	local items = {}
+	if window._home and object.Idx and Lib._all[object.Idx] == object then
+		local starred = Lib:IsFavorite(object.Idx)
+		table.insert(items, { starred and "Remove from favourites" or "Add to favourites", "star", function()
+			Lib:SetFavorite(object.Idx, not starred)
+		end })
+	end
 	table.insert(items, { "Reset to default", "rotate-ccw", function()
 		ResetElement(object)
 	end })
@@ -2145,7 +2455,7 @@ local function OpenContextMenu(window, object, position)
 	local clip = contextClipboard
 	if clip and clip.Type == object.Type then
 		table.insert(items, { "Paste value", "clipboard", function()
-			PasteElement(object, clip)
+			History.Apply(object, clip)
 		end })
 	end
 	if object.Type == "Toggle" then
@@ -2171,7 +2481,7 @@ local function OpenContextMenu(window, object, position)
 	local popup = Create("Frame", {
 		Name = "ContextMenu",
 		Position = UDim2.fromOffset(position.X + 2, position.Y + 2),
-		Size = UDim2.fromOffset(178, 0),
+		Size = UDim2.fromOffset(196, 0),
 		AutomaticSize = AUTO_Y,
 		ZIndex = 300,
 		Theme = { BackgroundColor3 = "Section" },
@@ -2770,7 +3080,7 @@ end
 -- builds or removes a window's effects so they match RebornUI.Effects
 local function SyncEffects(window)
 	local fx = window._fx
-	local wanted = Lib.Effects
+	local wanted = Lib.LowEffects and {} or Lib.Effects
 	local amount = math.clamp(tonumber(Lib.SnowAmount) or 1, 0, 3)
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local function drop(key)
@@ -2853,6 +3163,7 @@ function RebornUI:CreateWindow(opts)
 	window.ToggleKey = ParseKey(opts.ToggleKey) or Enum.KeyCode.RightShift
 	window.SidebarTree = opts.SidebarTree == true -- also list sub-tabs under their tab in the sidebar
 	window.TopTabs = opts.TopTabs ~= false         -- sub-tabs of the open tab in the top bar
+	window.SidebarDots = opts.SidebarDots ~= false -- a dot on tabs that have something switched on
 	window.NotificationHistory = {}                -- newest first, shown by the bell
 	window._unread = 0
 	local statusHeight = opts.StatusBar == false and 0 or 30
@@ -3000,7 +3311,7 @@ function RebornUI:CreateWindow(opts)
 	window._renderBorderColors()
 	window.AnimatedBorder = opts.AnimatedBorder ~= false
 	function window._renderBorder(time)
-		local on = window.Visible and window.AnimatedBorder and Lib.AnimatedBorder ~= false
+		local on = window.Visible and window.AnimatedBorder and Lib.AnimatedBorder ~= false and not Lib.LowEffects
 		Animate(borderStroke, { Transparency = on and 0 or 1 }, time)
 	end
 
@@ -3900,6 +4211,13 @@ function RebornUI:CreateWindow(opts)
 			task.delay(0.05, function()
 				window:OpenPalette()
 			end)
+		elseif window.Visible and not window._palette and not window._dialog and History.IsShortcut(input) then
+			local shift = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+			if input.KeyCode == Enum.KeyCode.Y or shift then
+				Lib:Redo()
+			else
+				Lib:Undo()
+			end
 		end
 	end)
 
@@ -3961,7 +4279,7 @@ function RebornUI:CreateWindow(opts)
 		StepEffects(window, delta)
 	end)
 	Connect(window, UserInputService.InputBegan, function(input)
-		if not Lib.Effects.ClickBurst or not window.Visible or not IsClick(input) then
+		if not Lib.Effects.ClickBurst or Lib.LowEffects or not window.Visible or not IsClick(input) then
 			return
 		end
 		local position = PointerPosition(input)
@@ -4218,7 +4536,7 @@ end
 
 -- groupboxes fade in one after another when a page opens
 local function RevealSections(sub)
-	if not sub or Lib.StaggerAnimations == false then
+	if not sub or Lib.StaggerAnimations == false or Lib.LowEffects then
 		return
 	end
 	local delay = 0
@@ -4407,6 +4725,7 @@ function Window:SetSidebarCollapsed(collapsed, instant)
 	for _, tab in ipairs(self.Tabs) do
 		tab:_setTree(tab.Expanded == true, instant)
 	end
+	self:_touch()
 	local function settle()
 		if token == self._foldToken then
 			for _, label in ipairs(self._sidebarTexts) do
@@ -4685,7 +5004,9 @@ function Window:Notify(opts, duration)
 	end
 	local persist = opts.Persist == true or time <= 0 or time == math.huge
 	local content = opts.Content or opts.Description or opts.Text
-	self:_pushHistory(opts.Title or "Notification", content, opts.Icon or NOTIFY_ICONS[kind] or "info", colorKey)
+	if opts.History ~= false then
+		self:_pushHistory(opts.Title or "Notification", content, opts.Icon or NOTIFY_ICONS[kind] or "info", colorKey)
+	end
 	local left = self._notifyLeft
 	local offscreen = left and UDim2.new(-1, -30, 0, 0) or UDim2.new(1, 30, 0, 0)
 
@@ -4952,7 +5273,7 @@ function Window:_paletteIndex()
 					local objects = entry.Object._navGroup or { entry.Object }
 					for _, object in ipairs(objects) do
 						local text = string.gsub(tostring(object.Text or ""), "<[^>]+>", "")
-						if not seen[object] and not PALETTE_SKIP[object.Type] and not object.Hidden and text ~= "" then
+						if not seen[object] and not object._mirrorOf and not PALETTE_SKIP[object.Type] and not object.Hidden and text ~= "" then
 							seen[object] = true
 							local owner = entry.Section or group
 							local path = { tab.Name }
@@ -5645,6 +5966,7 @@ end
 
 -- returns true when the key was used (it is then kept from the game)
 function Window:_navHandle(key)
+	History.Time = os.clock() -- held arrow keys stay one undo step
 	if self._palette then
 		return true
 	end
@@ -5886,6 +6208,27 @@ function Window:AddTab(a, b)
 		Parent = button,
 	})
 	table.insert(window._sidebarTexts, label)
+	-- lit while something in the category is switched on
+	local dot = Create("Frame", {
+		Name = "OnDot",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
+		Theme = { BackgroundColor3 = "Accent" },
+		Parent = button,
+	}, { Round() })
+	tab.OnDot = opts.OnDot
+	if tab.OnDot == nil then
+		tab.OnDot = not tab._pinned
+	end
+	tab.OnCount = 0
+	function tab._renderDot(count)
+		tab.OnCount = count
+		local shown = count > 0 and tab.OnDot and window.SidebarDots
+		dot.Position = window.SidebarCollapsed and UDim2.fromOffset(33, 9) or UDim2.new(1, tab._tree and -36 or -16, 0.5, 0)
+		Animate(dot, { BackgroundTransparency = shown and 0 or 1 }, 0.2)
+	end
 	window:_attachTooltip(button, function()
 		return window.SidebarCollapsed and tab.Name or nil
 	end)
@@ -6326,19 +6669,19 @@ function Tab:AddSubTab(a, b)
 	sub.Columns = columns
 	sub.Left = Create("Frame", {
 		Name = "Left",
-		Size = UDim2.new(0.5, -6, 0, 0),
+		Size = UDim2.new(0.5, -7, 0, 0),
 		AutomaticSize = AUTO_Y,
 		BackgroundTransparency = 1,
 		Parent = columns,
-	}, { List(12) })
+	}, { DenseList(14, 8) })
 	sub.Right = Create("Frame", {
 		Name = "Right",
-		Position = UDim2.new(0.5, 6, 0, 0),
-		Size = UDim2.new(0.5, -6, 0, 0),
+		Position = UDim2.new(0.5, 7, 0, 0),
+		Size = UDim2.new(0.5, -7, 0, 0),
 		AutomaticSize = AUTO_Y,
 		BackgroundTransparency = 1,
 		Parent = columns,
-	}, { List(12) })
+	}, { DenseList(14, 8) })
 	-- List layout: every groupbox goes into one full-width column, in the order it was added
 	if window.Layout == "List" then
 		sub._single = true
@@ -6485,7 +6828,7 @@ local function BuildBody(frame, top, window)
 		AutomaticSize = AUTO_Y,
 		BackgroundTransparency = 1,
 		Parent = frame,
-	}, { List(list and 6 or 2), Padding(0, 16, list and 10 or 12, 16) })
+	}, { DenseList(6, list and 3 or 0), Padding(0, 16, 10, 16) })
 end
 
 function SubTab:AddSection(a, b)
@@ -6503,64 +6846,52 @@ function SubTab:AddSection(a, b)
 		_order = 0,
 	}, Section)
 
-	-- a title chip with the card under it
-	local frame = Create("Frame", {
-		Name = name,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = AUTO_Y,
-		BackgroundTransparency = 1,
-		LayoutOrder = #self.Sections + 1,
-		Parent = column,
-	}, { List(6) })
-	local chip = Create("TextButton", {
+	-- one card with the title inside it
+	local description = opts.Description
+	local headerHeight = description and 58 or 40
+	local card = BuildSectionFrame(self, column, #self.Sections + 1)
+	card.Name = name
+	local header = Create("TextButton", {
 		Name = "Title",
-		Size = UDim2.fromOffset(0, 30),
-		AutomaticSize = AUTO_X,
-		LayoutOrder = 1,
-		Theme = { BackgroundColor3 = "Section" },
-		Parent = frame,
-	}, {
-		Corner(8),
-		Padding(0, 12, 0, 11),
-		List(8, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center),
+		Size = UDim2.new(1, 0, 0, headerHeight),
+		BackgroundTransparency = 1,
+		Parent = card,
 	})
-	Stroke().Parent = chip
-	local icon, setIconColor = MakeIcon(chip, opts.Icon or opts.IconName, 15, 10, 1.8)
-	icon.LayoutOrder = 1
-	setIconColor(Lib.Theme.Accent, 0)
+	local icon, setIconColor = MakeIcon(header, opts.Icon or opts.IconName, 15, 10, 1.8)
+	icon.Position = UDim2.fromOffset(16, 13)
+	setIconColor(Lib.Theme.TextDim, 0)
 	AddHook(self.Window, function()
-		setIconColor(Lib.Theme.Accent, 0.3)
+		setIconColor(Lib.Theme.TextDim, 0.3)
 	end)
 	local upper = Lib.UppercaseHeaders == true
 	section._headerLabel = Label({
-		Size = UDim2.fromOffset(0, 30),
-		AutomaticSize = AUTO_X,
+		Position = UDim2.fromOffset(39, 10),
+		Size = UDim2.new(1, -75, 0, 21),
 		Text = HeaderText(name),
-		FontFace = GetFont(upper and W_BOLD or W_SEMI),
-		TextSize = upper and 12 or 14,
-		LayoutOrder = 2,
-		Parent = chip,
+		FontFace = GetFont(W_BOLD),
+		TextSize = upper and 12 or 15,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = header,
 	})
-	local card = BuildSectionFrame(self, frame, 2)
-	local description = opts.Description
 	if description then
 		section._descriptionLabel = Label({
-			Position = UDim2.fromOffset(16, 10),
+			Position = UDim2.fromOffset(16, 33),
 			Size = UDim2.new(1, -32, 0, 16),
 			Text = tostring(description),
 			TextSize = 12,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Theme = { TextColor3 = "TextDim" },
-			Parent = card,
+			Theme = { TextColor3 = "TextMuted" },
+			Parent = header,
 		})
 	end
-	section.Frame = frame
+	section.Frame = card
 	section._card = card
-	section._bodyTop = description and 32 or 10
+	section._bodyTop = headerHeight - 2
+	section._foldHeight = headerHeight
 	section.Body = BuildBody(card, section._bodyTop, self.Window)
 	section.Collapsed = false
 
-	-- Collapsible = true (or RebornUI.CollapsibleGroupboxes) lets the title chip fold the card
+	-- Collapsible = true (or RebornUI.CollapsibleGroupboxes) lets the title fold the card
 	local collapsible = opts.Collapsible
 	if collapsible == nil then
 		collapsible = Lib.CollapsibleGroupboxes == true or opts.Collapsed == true
@@ -6568,15 +6899,13 @@ function SubTab:AddSection(a, b)
 	if collapsible then
 		section.Collapsible = true
 		local slot = Create("Frame", {
-			Size = UDim2.fromOffset(12, 30),
+			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundTransparency = 1,
-			LayoutOrder = 3,
-			Parent = chip,
+			Parent = header,
 		})
 		section._setChevron = Chevron(slot)
-		slot:GetChildren()[1].Position = UDim2.fromScale(1, 0.5)
 		section._setChevron(true)
-		Connect(self.Window, chip.Activated, function()
+		Connect(self.Window, header.Activated, function()
 			section:SetCollapsed(not section.Collapsed)
 		end)
 		if opts.Collapsed then
@@ -6779,27 +7108,30 @@ function Section:SetCollapsed(collapsed, instant)
 	local frame, body, window = self._card, self.Body, self.Window
 	self._foldToken = (self._foldToken or 0) + 1
 	local token = self._foldToken
+	local folded = UDim2.new(1, 0, 0, self._foldHeight)
 	local function settle()
-		frame.Visible = not collapsed
+		body.Visible = not collapsed
 		frame.ClipsDescendants = false
-		frame.AutomaticSize = AUTO_Y
-		frame.Size = UDim2.new(1, 0, 0, 0)
+		frame.AutomaticSize = collapsed and Enum.AutomaticSize.None or AUTO_Y
+		frame.Size = collapsed and folded or UDim2.new(1, 0, 0, 0)
 	end
 	if instant then
 		settle()
 		return self
 	end
+	local height = window:_unscale(frame.AbsoluteSize.Y)
 	frame.AutomaticSize = Enum.AutomaticSize.None
-	frame.Size = UDim2.new(1, 0, 0, frame.Visible and window:_unscale(frame.AbsoluteSize.Y) or 0)
+	frame.Size = UDim2.new(1, 0, 0, height)
 	frame.ClipsDescendants = true
-	frame.Visible = true
+	body.Visible = true
 	task.spawn(function()
 		RunService.Heartbeat:Wait()
 		if token ~= self._foldToken then
 			return
 		end
-		local goal = collapsed and 0 or (self._bodyTop + window:_unscale(body.AbsoluteSize.Y))
-		Tween(frame, { Size = UDim2.new(1, 0, 0, goal) }, 0.3)
+		Tween(frame, {
+			Size = collapsed and folded or UDim2.new(1, 0, 0, self._bodyTop + window:_unscale(body.AbsoluteSize.Y)),
+		}, 0.3)
 		task.wait(0.31)
 		if token == self._foldToken then
 			settle()
@@ -6863,6 +7195,11 @@ end
 
 function Section:_register(object, frame, hoverTarget)
 	object._frame = frame
+	object._entries = self.Elements
+	History.Track(object)
+	if object.Type == "Toggle" then
+		self.Window:_touch()
+	end
 	frame.Visible = object.Visible ~= false
 	table.insert(self.Elements, { Frame = frame, Object = object, Section = self })
 	self:_addDivider(object, frame)
@@ -6965,6 +7302,9 @@ function Section:_row(text, height, labelOffset, description)
 		LayoutOrder = 1,
 		Parent = holder,
 	})
+	if not description and rowHeight == 30 then
+		Dense(row, "Size", UDim2.new(1, 0, 0, 30), UDim2.new(1, 0, 0, 26))
+	end
 	local offset = labelOffset or 0
 	local label = Label({
 		Position = UDim2.fromOffset(offset, description and 4 or 0),
@@ -7048,7 +7388,7 @@ local function BuildNested(section, owner, holder, row, opts)
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = clip,
-	}, { List(window.Layout == "List" and 6 or 2), Padding(0, 0, 4, 0) })
+	}, { DenseList(6, window.Layout == "List" and 3 or 0), Padding(4, 0, 2, 0) })
 	group.Body = body
 
 	local arrow = Create("TextButton", {
@@ -7132,6 +7472,7 @@ local function BuildToggle(section, idx, opts, checkbox)
 	local toggle: any = NewElement("Toggle", idx, opts)
 	toggle.Value = opts.Default == true
 	toggle.Checkbox = checkbox
+	toggle._window = window
 	toggle._hover = false
 	toggle._pressed = false
 	toggle._addonOrder = 0
@@ -7249,9 +7590,9 @@ local function BuildToggle(section, idx, opts, checkbox)
 		elseif on then
 			textColor = base
 		elseif toggle._hover then
-			textColor = theme.TextDim:Lerp(base, 0.55)
+			textColor = theme.TextDim:Lerp(base, 0.8)
 		else
-			textColor = toggle.Risky and theme.Error:Lerp(theme.TextDim, 0.4) or theme.TextDim
+			textColor = theme.TextDim:Lerp(base, toggle.Risky and 0.6 or 0.4)
 		end
 		Animate(label, { TextColor3 = textColor }, time)
 	end
@@ -7361,7 +7702,13 @@ local function BuildToggle(section, idx, opts, checkbox)
 	}
 
 	RegisterIdx(toggle, "Toggles")
-	return section:_register(toggle, holder, row)
+	section:_register(toggle, holder, row)
+	-- Master = true: everything added to the groupbox after this toggle folds away with it
+	if opts.Master then
+		toggle.Master = true
+		section._master = toggle:AddGroup()
+	end
+	return toggle
 end
 
 function Section:AddToggle(a, b)
@@ -7430,7 +7777,7 @@ function Section:AddSlider(a, b)
 	local top = 0
 	local descShift = (opts.Description and not slider.Compact) and 16 or 0
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, (slider.Compact and 34 or 48) + descShift),
+		Size = UDim2.new(1, 0, 0, (slider.Compact and 35 or 46) + descShift),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
@@ -7443,18 +7790,7 @@ function Section:AddSlider(a, b)
 		Theme = {},
 		Parent = holder,
 	})
-	local valueBox = Create("TextBox", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, top),
-		Size = UDim2.fromOffset(86, 22),
-		BackgroundTransparency = 1,
-		ClearTextOnFocus = false,
-		FontFace = MonoFont(),
-		TextSize = 12,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Theme = { TextColor3 = "TextDim" },
-		Parent = holder,
-	})
+	local valueBox = ValueBox(window, holder, slider)
 	if descShift > 0 then
 		slider._descLabel = DescriptionLabel(holder, opts.Description, 0, 20, { Size = UDim2.new(1, -90, 0, 15) })
 	end
@@ -7503,6 +7839,7 @@ function Section:AddSlider(a, b)
 		local active = (dragging or hovering) and not slider.Disabled
 		Tween(knob, { Size = active and UDim2.fromOffset(14, 14) or UDim2.fromOffset(12, 12) }, 0.2)
 		Tween(glow, { Transparency = active and 0.65 or 1 }, 0.2)
+		Tween(fill, { BackgroundTransparency = active and 0 or (slider.Disabled and 0.7 or 0.35) }, 0.2)
 		setBubble(showBubble and dragging and not slider.Disabled)
 	end
 
@@ -7521,7 +7858,7 @@ function Section:AddSlider(a, b)
 		local theme = Lib.Theme
 		local textColor = slider.Disabled and theme.TextMuted or (slider.Risky and theme.Error or theme.Text)
 		Animate(title, { TextColor3 = textColor }, instant and 0 or 0.2)
-		Animate(fill, { BackgroundTransparency = slider.Disabled and 0.6 or 0 }, instant and 0 or 0.2)
+		Animate(fill, { BackgroundTransparency = slider.Disabled and 0.7 or ((hovering or dragging) and 0 or 0.35) }, instant and 0 or 0.2)
 	end
 
 	function slider._setText(text)
@@ -7601,6 +7938,7 @@ function Section:AddSlider(a, b)
 		local number = tonumber(string.match(valueBox.Text, "%-?[%d%.]+") or "")
 		if number then
 			slider:SetValue(number)
+			History.Cut()
 		end
 		valueBox.Text = display(slider.Value)
 	end)
@@ -7776,9 +8114,9 @@ function Section:AddDropdown(a, b)
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
-	}, { List(0), Padding(2, 0, 4, 0) })
+	}, { List(0), Padding(4, 0, 5, 0) })
 	local title = Label({
-		Size = UDim2.new(1, 0, 0, opts.Description and 20 or 24),
+		Size = UDim2.new(1, 0, 0, opts.Description and 20 or 22),
 		Text = dropdown.Text,
 		TextSize = 14,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -8214,6 +8552,9 @@ function Section:AddDropdown(a, b)
 	-- replace the option list (keeps the current selection when it still exists)
 	function dropdown:SetValues(values)
 		setSource(values)
+		for _, mirror in ipairs(self._mirrors or {}) do
+			mirror:SetValues(values)
+		end
 		setDisabledValues(nil)
 		self.Value = normalise(self.Value)
 		SyncFlag(self)
@@ -8398,7 +8739,7 @@ end
 function Section:AddButton(a, b)
 	local window = self.Window
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 44),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
@@ -8667,13 +9008,13 @@ function Section:AddInput(a, b)
 
 	local descShift = opts.Description and 18 or 0
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 64 + descShift),
+		Size = UDim2.new(1, 0, 0, 65 + descShift),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
 	})
 	local title = Label({
-		Position = UDim2.fromOffset(0, 2),
+		Position = UDim2.fromOffset(0, 1),
 		Size = UDim2.new(1, 0, 0, 22),
 		Text = input.Text,
 		TextSize = 14,
@@ -8681,7 +9022,7 @@ function Section:AddInput(a, b)
 		Parent = holder,
 	})
 	if opts.Description then
-		input._descLabel = DescriptionLabel(holder, opts.Description, 0, 22)
+		input._descLabel = DescriptionLabel(holder, opts.Description, 0, 21)
 	end
 	local box = Create("Frame", {
 		Position = UDim2.fromOffset(0, 26 + descShift),
@@ -9553,7 +9894,7 @@ function Section:AddRangeSlider(a, b)
 
 	local descShift = (opts.Description and not range.Compact) and 16 or 0
 	local holder = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, (range.Compact and 34 or 48) + descShift),
+		Size = UDim2.new(1, 0, 0, (range.Compact and 35 or 46) + descShift),
 		BackgroundTransparency = 1,
 		LayoutOrder = self:_nextOrder(),
 		Parent = self.Body,
@@ -9565,17 +9906,7 @@ function Section:AddRangeSlider(a, b)
 		Theme = {},
 		Parent = holder,
 	})
-	local valueLabel = Label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(126, 22),
-		Text = "",
-		FontFace = MonoFont(),
-		TextSize = 12,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Theme = { TextColor3 = "TextDim" },
-		Parent = holder,
-	})
+	local valueBox = ValueBox(window, holder, range)
 	if descShift > 0 then
 		range._descLabel = DescriptionLabel(holder, opts.Description, 0, 20, { Size = UDim2.new(1, -130, 0, 15) })
 	end
@@ -9634,6 +9965,7 @@ function Section:AddRangeSlider(a, b)
 			Tween(parts[1], { Size = active and UDim2.fromOffset(14, 14) or UDim2.fromOffset(12, 12) }, 0.2)
 			Tween(parts[2], { Transparency = active and 0.65 or 1 }, 0.2)
 		end
+		Tween(fill, { BackgroundTransparency = range.Disabled and 0.7 or ((dragging or hovering or focused) and 0 or 0.35) }, 0.2)
 		setLowBubble(showBubble and dragging == "Min" and not range.Disabled)
 		setHighBubble(showBubble and dragging == "Max" and not range.Disabled)
 	end
@@ -9653,11 +9985,13 @@ function Section:AddRangeSlider(a, b)
 		Animate(highKnob, { Position = UDim2.fromScale(high, 0.5) }, time)
 		lowBubble.Text = number(range.Value.Min)
 		highBubble.Text = number(range.Value.Max)
-		valueLabel.Text = display()
+		if not valueBox:IsFocused() then
+			valueBox.Text = display()
+		end
 		local theme = Lib.Theme
 		local textColor = range.Disabled and theme.TextMuted or (range.Risky and theme.Error or theme.Text)
 		Animate(title, { TextColor3 = textColor }, instant and 0 or 0.2)
-		Animate(fill, { BackgroundTransparency = range.Disabled and 0.6 or 0 }, instant and 0 or 0.2)
+		Animate(fill, { BackgroundTransparency = range.Disabled and 0.7 or ((hovering or dragging) and 0 or 0.35) }, instant and 0 or 0.2)
 	end
 
 	function range._setText(text)
@@ -9687,6 +10021,31 @@ function Section:AddRangeSlider(a, b)
 		self.Max = value
 		return self:SetValue(self.Value)
 	end
+
+	-- "10 to 50", "10-50" and "10, 50" all work
+	Connect(window, valueBox.Focused, function()
+		if range.Disabled then
+			valueBox:ReleaseFocus()
+			return
+		end
+		local pattern = "%." .. decimals .. "f"
+		valueBox.Text = string.format(pattern .. " to " .. pattern, range.Value.Min, range.Value.Max)
+	end)
+	Connect(window, valueBox.FocusLost, function()
+		local first, rest = string.match(valueBox.Text, "(%-?[%d%.]+)(.*)")
+		if first then
+			local joined, words = string.gsub(rest, "^.-to", "")
+			if words == 0 then
+				joined = string.gsub(rest, "^%s*%-", "")
+			end
+			local low, high = tonumber(first), tonumber(string.match(joined, "%-?[%d%.]+") or "")
+			if low and high then
+				range:SetValue({ Min = math.min(low, high), Max = math.max(low, high) })
+				History.Cut()
+			end
+		end
+		valueBox.Text = display()
+	end)
 
 	local function valueAt(position)
 		local relative = (position.X - ScreenPosition(track).X) / math.max(track.AbsoluteSize.X, 1)
@@ -9791,9 +10150,9 @@ function Section:AddSegmented(a, b)
 
 	local holderHeight
 	if inline then
-		holderHeight = description and 44 or 38
+		holderHeight = description and 44 or 42
 	else
-		holderHeight = (titleText and 64 or 38) + descShift
+		holderHeight = (titleText and 63 or 42) + descShift
 	end
 	local holder = Create("Frame", {
 		Size = UDim2.new(1, 0, 0, holderHeight),
@@ -9802,7 +10161,7 @@ function Section:AddSegmented(a, b)
 		Parent = self.Body,
 	})
 	local title = Label({
-		Position = UDim2.fromOffset(0, inline and (description and 4 or 0) or 2),
+		Position = UDim2.fromOffset(0, inline and (description and 4 or 0) or 1),
 		Size = inline and UDim2.new(1, -120, description and 0 or 1, description and 18 or 0) or UDim2.new(1, 0, 0, 22),
 		Text = seg.Text,
 		TextSize = 14,
@@ -9826,7 +10185,7 @@ function Section:AddSegmented(a, b)
 		}, { Corner(8), Padding(3, 3, 3, 3) })
 	else
 		bar = Create("Frame", {
-			Position = UDim2.fromOffset(0, (titleText and 28 or 3) + descShift),
+			Position = UDim2.fromOffset(0, (titleText and 26 or 5) + descShift),
 			Size = UDim2.new(1, 0, 0, 32),
 			Theme = { BackgroundColor3 = "Element" },
 			Parent = holder,
@@ -10265,6 +10624,21 @@ function Section:AddViewport(a, b)
 	return self:_register(viewportObject, holder)
 end
 
+-- after a Master toggle, Add... on the groupbox adds to that toggle's group
+for name, method in pairs(table.clone(Section)) do
+	if type(method) == "function" and string.sub(name, 1, 3) == "Add" then
+		Section[name] = function(self, ...)
+			return method(self._master or self, ...)
+		end
+	end
+end
+
+-- the elements added after this no longer belong to the Master toggle
+function Section:EndMaster()
+	self._master = nil
+	return self
+end
+
 --==============================================================================
 -- Library-level API
 --==============================================================================
@@ -10315,6 +10689,82 @@ function RebornUI:SetAnimatedBorder(enabled)
 			window._renderBorder(0.3)
 		end
 	end
+end
+
+-- "Comfortable" (default) or "Compact"
+function RebornUI:SetDensity(name)
+	local compact = string.lower(tostring(name)) == "compact"
+	Lib.Density = compact and "Compact" or "Comfortable"
+	for index = #Lib._dense, 1, -1 do
+		local entry = Lib._dense[index]
+		if entry[1].Parent == nil then
+			table.remove(Lib._dense, index)
+		else
+			entry[1][entry[2]] = compact and entry[4] or entry[3]
+		end
+	end
+	for _, fn in ipairs(Lib._themeListeners) do
+		SafeCall(fn, "effects")
+	end
+end
+
+-- one switch for weak PCs and phones: no snow, glow, shimmer or animations.
+-- The separate effect settings are kept and come back when it is turned off.
+function RebornUI:SetLowEffects(enabled)
+	Lib.LowEffects = enabled and true or false
+	for index = #Lib._shines, 1, -1 do
+		local shine, tween = Lib._shines[index][1], Lib._shines[index][2]
+		if shine.Parent == nil then
+			table.remove(Lib._shines, index)
+		else
+			shine.Visible = not Lib.LowEffects
+			if Lib.LowEffects then
+				tween:Pause()
+			else
+				tween:Play()
+			end
+		end
+	end
+	for _, window in ipairs(Lib.Windows) do
+		SyncEffects(window)
+		window._renderBorder(0.3)
+	end
+	for _, hook in ipairs(ThemeHooks) do
+		pcall(hook[1])
+	end
+	for _, fn in ipairs(Lib._themeListeners) do
+		SafeCall(fn, "effects")
+	end
+end
+
+local function StepNotice(items, title)
+	local window = Lib.Windows[#Lib.Windows]
+	if not items or not window then
+		return false
+	end
+	if History.Notice then
+		History.Notice.Close()
+	end
+	local text = Escape(string.gsub(tostring(items[1].Object.Text), "<[^>]+>", ""))
+	if #items > 1 then
+		text = text .. " and " .. (#items - 1) .. " more"
+	end
+	History.Notice = window:Notify({ Title = title, Content = text, Icon = "undo", Duration = 1.6, History = false })
+	return true
+end
+
+-- takes back the last change made in the menu (Ctrl+Z). Returns false when there is none
+function RebornUI:Undo()
+	return StepNotice(History.Step(History.Undo, History.Redo), "Undone")
+end
+
+-- brings back what Undo took away (Ctrl+Y or Ctrl+Shift+Z)
+function RebornUI:Redo()
+	return StepNotice(History.Step(History.Redo, History.Undo), "Redone")
+end
+
+function RebornUI:ClearUndo()
+	History.Undo, History.Redo = {}, {}
 end
 
 -- SetEffects({ Snow = true, SnowCap = true, Lights = true, ClickBurst = true }); keys left out stay as they are
@@ -10605,6 +11055,26 @@ function RebornUI:AddThemeSettings(target, opts)
 			end
 		end,
 	})
+	local low = box:AddToggle(prefix .. "LowEffects", {
+		Text = "Low effects mode",
+		Tooltip = "Turns off snow, glow and animations for weaker PCs and phones",
+		Default = Lib.LowEffects,
+		Callback = function(value)
+			if not applying then
+				Lib:SetLowEffects(value)
+			end
+		end,
+	})
+	local density = box:AddSegmented(prefix .. "Density", {
+		Text = "Spacing",
+		Values = { "Comfortable", "Compact" },
+		Default = Lib.Density,
+		Callback = function(value)
+			if not applying then
+				Lib:SetDensity(value)
+			end
+		end,
+	})
 	box:AddButton({
 		Text = "Reset theme",
 		Func = function()
@@ -10619,6 +11089,8 @@ function RebornUI:AddThemeSettings(target, opts)
 		applying = true
 		snow:SetValue(Lib.Effects.Snow)
 		festive:SetValue(Lib.Effects.Lights)
+		low:SetValue(Lib.LowEffects)
+		density:SetValue(Lib.Density)
 		if reason == "effects" then
 			applying = false
 			return
@@ -10713,7 +11185,11 @@ function RebornUI:AddConfigManager(target, opts)
 	local autoLabel
 
 	function manager:Refresh(select)
-		list:SetValues(self:List())
+		self._names = self:List()
+		list:SetValues(self._names)
+		for _, window in ipairs(Lib.Windows) do
+			window:_touch() -- the Home page lists the configs
+		end
 		if select then
 			list:SetValue(select, true)
 		end
@@ -10887,6 +11363,10 @@ function RebornUI:AddConfigManager(target, opts)
 		end,
 	})
 
+	Lib._configManager = manager
+	if opts.Storage then
+		Lib:_loadFavorites(storage)
+	end
 	manager.NameInput = nameInput
 	manager.Dropdown = list
 	manager:Refresh()
@@ -10897,6 +11377,477 @@ function RebornUI:AddConfigManager(target, opts)
 		end)
 	end
 	return manager
+end
+
+-------------------------------------------------------------------- Home page
+-- Window:AddHomeTab() shows favourites, what is on, keybinds and saved configs.
+
+local Home: any = {
+	FILE = ".favorites", -- the config list hides names that start with a dot
+	Methods = {
+		Toggle = "AddToggle", Slider = "AddSlider", RangeSlider = "AddRangeSlider", Dropdown = "AddDropdown",
+		Input = "AddInput", ColorPicker = "AddColorPicker", KeyPicker = "AddKeybind", Segmented = "AddSegmented",
+	},
+}
+
+-- "Enabled" says little on its own, so main toggles go by the name of their groupbox
+function Home.Describe(object, tab, sub, group)
+	local name = string.gsub(tostring(object.Text or ""), "<[^>]+>", "")
+	local path = tab.Name
+	if sub.Button then
+		path = path .. "  ›  " .. sub.Name
+	end
+	if object.Master or string.lower(name) == "enabled" then
+		return group.Name, path
+	end
+	return name, path .. "  ›  " .. group.Name
+end
+
+-- calls fn(object, tab, sub, group, on, inner) for every element outside the Home page
+function Home.Each(window, fn)
+	for _, tab in ipairs(window.Tabs) do
+		if not tab._isHome then
+			for _, sub in ipairs(tab.SubTabs) do
+				for _, group in ipairs(sub.Sections) do
+					for _, entry in ipairs(group.Elements) do
+						-- a nested toggle only counts while the toggles above it are on
+						local on = entry.Object.Type == "Toggle" and entry.Object.Value == true
+						local nested = entry.Section
+						while on and nested and nested._owner do
+							on = nested._owner.Value == true
+							nested = nested._parent
+						end
+						fn(entry.Object, tab, sub, group, on, entry.Section and entry.Section._owner ~= nil)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- a list of rows: { { Name, Path, Chip, Lit, Action, OnClick } }; only rebuilt when it changed
+function Home.MakeList(window, section)
+	local holder = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = AUTO_Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = section:_nextOrder(),
+		Parent = section.Body,
+	}, { List(2) })
+	local signature = nil
+	return function(items)
+		local parts = { ToHex(Lib.Theme.Accent) .. ToHex(Lib.Theme.Text) }
+		for _, item in ipairs(items) do
+			table.insert(parts, table.concat({ item.Name, item.Path or "", item.Chip or "", tostring(item.Lit) }, "\1"))
+		end
+		local new = table.concat(parts, "\2")
+		holder.Visible = #items > 0
+		if new == signature then
+			return
+		end
+		signature = new
+		for _, child in ipairs(holder:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		for index, item in ipairs(items) do
+			local row = Create("TextButton", {
+				Size = UDim2.new(1, 0, 0, item.Path and 42 or 32),
+				BackgroundTransparency = 1,
+				LayoutOrder = index,
+				Parent = holder,
+			})
+			local hover = Create("Frame", {
+				Position = UDim2.fromOffset(-8, 0),
+				Size = UDim2.new(1, 16, 1, 0),
+				BackgroundTransparency = 1,
+				Theme = { BackgroundColor3 = "Element" },
+				Parent = row,
+			}, { Corner(8) })
+			row.MouseEnter:Connect(function()
+				Tween(hover, { BackgroundTransparency = 0 }, 0.12)
+			end)
+			row.MouseLeave:Connect(function()
+				Tween(hover, { BackgroundTransparency = 1 }, 0.12)
+			end)
+			row.Activated:Connect(item.OnClick)
+			local right = (item.Chip or item.Action) and 90 or 0
+			Label({
+				Position = UDim2.fromOffset(0, item.Path and 4 or 0),
+				Size = UDim2.new(1, -right, 0, item.Path and 18 or 32),
+				Text = item.Name,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 2,
+				Parent = row,
+			})
+			if item.Path then
+				Label({
+					Position = UDim2.fromOffset(0, 22),
+					Size = UDim2.new(1, -right, 0, 15),
+					Text = item.Path,
+					TextSize = 12,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 2,
+					Theme = { TextColor3 = "TextMuted" },
+					Parent = row,
+				})
+			end
+			if item.Chip then
+				Create("TextLabel", {
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.fromScale(1, 0.5),
+					Size = UDim2.fromOffset(0, 22),
+					AutomaticSize = AUTO_X,
+					Text = item.Chip,
+					TextSize = 12,
+					ZIndex = 2,
+					Theme = { BackgroundColor3 = "Element", TextColor3 = item.Lit and "Accent" or "TextDim" },
+					Parent = row,
+				}, { Corner(6), Padding(0, 8, 0, 8), Stroke() })
+			end
+			if item.Action then
+				local button = Create("TextButton", {
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.fromScale(1, 0.5),
+					Size = UDim2.fromOffset(28, 28),
+					BackgroundTransparency = 1,
+					ZIndex = 3,
+					Parent = row,
+				})
+				local icon, setColor = MakeIcon(button, "power", 15, 10, 1.6)
+				icon.AnchorPoint = Vector2.new(0.5, 0.5)
+				icon.Position = UDim2.fromScale(0.5, 0.5)
+				setColor(Lib.Theme.Accent, 0)
+				button.MouseEnter:Connect(function()
+					setColor(Lib.Theme.Text, 0.12)
+				end)
+				button.MouseLeave:Connect(function()
+					setColor(Lib.Theme.Accent, 0.12)
+				end)
+				button.Activated:Connect(item.Action)
+				window:_attachTooltip(button, "Turn off")
+			end
+		end
+	end
+end
+
+-- a second copy of an element that always shows, and changes, the same value
+function Home.Mirror(section, object, name, path)
+	local opts = table.clone(object._opts or {})
+	for _, key in ipairs({ "Idx", "Flag", "Callback", "Func", "ChangedCallback", "Master", "Help", "Visible", "Name" }) do
+		opts[key] = nil
+	end
+	opts.Text = name
+	opts.Description = path
+	opts.Default = object.Value
+	opts.Values = object.Values
+	opts.Options = nil
+	opts.Mode = object.Mode
+	opts.Transparency = object.Transparency
+	opts.Min, opts.Max = object.Min, object.Max
+	opts.Disabled = object.Disabled
+	opts.Checkbox = object.Checkbox
+	opts.Compact = false
+	opts.NoUI = true
+	opts._mirrorOf = object
+	local mirror = section[Home.Methods[object.Type]](section, opts)
+	mirror:OnChanged(function()
+		local snapshot = History.Snapshot(mirror)
+		if not History.Same(History.Snapshot(object), snapshot) then
+			History.Apply(object, snapshot)
+		end
+	end)
+	object._mirrors = object._mirrors or {}
+	table.insert(object._mirrors, mirror)
+	return mirror
+end
+
+function Home.Drop(mirror)
+	local list = mirror._mirrorOf._mirrors
+	local index = table.find(list, mirror)
+	if index then
+		table.remove(list, index)
+	end
+	mirror:Destroy()
+end
+
+function Home.Jump(window, object)
+	for _, item in ipairs(window:_paletteIndex()) do
+		if item.Object == object then
+			window:_jumpTo(item)
+			return
+		end
+	end
+end
+
+-- several changes in a row lead to one refresh
+function Window:_touch()
+	if self._touched or self._destroyed then
+		return
+	end
+	self._touched = true
+	task.defer(function()
+		self._touched = false
+		if not self._destroyed then
+			self:_renderHome()
+		end
+	end)
+end
+
+function Window:_renderHome()
+	local home = self._home
+	local counts, active, places = {}, {}, {}
+	Home.Each(self, function(object, tab, sub, group, on, inner)
+		if on then
+			counts[tab] = (counts[tab] or 0) + 1
+			if home and tab.OnDot and not inner then -- main toggles only, not their settings
+				local name, path = Home.Describe(object, tab, sub, group)
+				table.insert(active, {
+					Object = object,
+					Name = name,
+					Path = path,
+					OnClick = function()
+						Home.Jump(self, object)
+					end,
+					Action = function()
+						if not object.Disabled then
+							object:SetValue(false)
+						end
+					end,
+				})
+			end
+		end
+		if home and object.Idx then
+			places[object] = { tab, sub, group }
+		end
+	end)
+	for _, tab in ipairs(self.Tabs) do
+		tab._renderDot(counts[tab] or 0)
+	end
+	if not home then
+		return
+	end
+
+	-- favourites
+	local wanted, shown = {}, 0
+	for _, idx in ipairs(Lib._favorites) do
+		local object = Lib._all[idx]
+		if object and Home.Methods[object.Type] then
+			wanted[idx] = object
+		end
+	end
+	for idx, mirror in pairs(table.clone(home.Mirrors)) do
+		if wanted[idx] ~= mirror._mirrorOf then
+			Home.Drop(mirror)
+			home.Mirrors[idx] = nil
+		end
+	end
+	for _, idx in ipairs(Lib._favorites) do
+		local object = wanted[idx]
+		if object then
+			shown = shown + 1
+			if not home.Mirrors[idx] then
+				local place = places[object]
+				local name, path = object.Text, nil
+				if place then
+					name, path = Home.Describe(object, place[1], place[2], place[3])
+				end
+				home.Mirrors[idx] = Home.Mirror(home.Favorites, object, name, path)
+			end
+			if self.Layout ~= "List" then -- its divider lines sit at fixed places
+				home.Mirrors[idx]._frame.LayoutOrder = shown * 2 + 10
+			end
+		end
+	end
+	home.FavoritesEmpty:SetVisible(shown == 0)
+
+	-- on now
+	home.Active = active
+	local rows = {}
+	for index = 1, math.min(#active, 8) do
+		rows[index] = active[index]
+	end
+	home.SetActive(rows)
+	home.ActiveMore:SetVisible(#active > #rows)
+	home.ActiveMore:SetText("and " .. (#active - #rows) .. " more")
+	home.ActiveEmpty:SetVisible(#active == 0)
+	home.AllOff:SetVisible(#active > 1)
+
+	-- keybinds
+	local binds = {}
+	for _, keybind in ipairs(Keybinds) do
+		if keybind._key ~= nil and not keybind._mirrorOf and keybind._window == self then
+			local target = keybind._owner or keybind
+			local place = places[target]
+			local text = keybind.Text
+			if place and not keybind._opts.Text and not keybind._opts.Name then
+				text = Home.Describe(target, place[1], place[2], place[3])
+			end
+			table.insert(binds, {
+				Name = text,
+				Chip = KeyLabel(keybind._key),
+				Lit = keybind:GetState(),
+				OnClick = function()
+					Home.Jump(self, target)
+				end,
+			})
+		end
+	end
+	home.SetBinds(binds)
+	home.BindsEmpty:SetVisible(#binds == 0)
+
+	-- configs
+	local manager = Lib._configManager
+	home.Configs:SetVisible(manager ~= nil)
+	if manager then
+		local configs = {}
+		for index, name in ipairs(manager._names or {}) do
+			if index > 6 then
+				break
+			end
+			table.insert(configs, {
+				Name = name,
+				Chip = "Load",
+				OnClick = function()
+					manager:Load(name)
+				end,
+			})
+		end
+		home.SetConfigs(configs)
+		home.ConfigsEmpty:SetVisible(#configs == 0)
+	end
+end
+
+-- Window:AddHomeTab({ Name, Icon, Section, Favorites = { "Idx", ... }, Storage })
+-- Add it first so it is the page the menu opens on.
+function Window:AddHomeTab(opts)
+	opts = opts or {}
+	if self._home then
+		return self._home.Tab
+	end
+	local window = self
+	local tab = self:AddTab({
+		Name = opts.Name or "Home",
+		Icon = opts.Icon or "house",
+		Section = opts.Section,
+		OnDot = false,
+	})
+	tab._isHome = true
+	local home: any = { Tab = tab, Mirrors = {}, Active = {} }
+
+	home.Favorites = tab:AddLeftGroupbox("Favourites", "star")
+	home.FavoritesEmpty = home.Favorites:AddLabel("Right-click any setting (or hold it on a phone) and pick <b>Add to favourites</b>.", true)
+
+	home.Configs = tab:AddLeftGroupbox("Configs", "save")
+	home.ConfigsEmpty = home.Configs:AddLabel("No saved configs yet.", true)
+	home.SetConfigs = Home.MakeList(window, home.Configs)
+	home.Configs:AddButton({
+		Text = "Manage configs",
+		Func = function()
+			local manager = Lib._configManager
+			local sub = manager and manager.Groupbox.SubTab
+			if sub then
+				window:SelectTab(sub.Tab)
+				sub:Select()
+			end
+		end,
+	})
+
+	local on = tab:AddRightGroupbox("On now", "zap")
+	home.ActiveEmpty = on:AddLabel("Nothing is switched on.", true)
+	home.SetActive = Home.MakeList(window, on)
+	home.ActiveMore = on:AddLabel("")
+	home.AllOff = on:AddButton({
+		Text = "Turn everything off",
+		Func = function()
+			for _, item in ipairs(home.Active) do
+				item.Action()
+			end
+		end,
+	})
+
+	local binds = tab:AddRightGroupbox("Keybinds", "keyboard")
+	home.BindsEmpty = binds:AddLabel("No keys set. Click the keyboard icon next to a setting to add one.", true)
+	home.SetBinds = Home.MakeList(window, binds)
+
+	self._home = home
+	AddHook(self, function()
+		self:_touch()
+	end)
+	if type(opts.Favorites) == "table" and #Lib._favorites == 0 then
+		Lib._favorites = table.clone(opts.Favorites)
+	end
+	Lib:_loadFavorites(opts.Storage or Lib.MemoryStorage())
+	self:_touch()
+	return tab
+end
+
+-- favourites are kept next to the configs, not inside them, so loading a config keeps yours
+function RebornUI:_loadFavorites(storage)
+	self._favoriteStorage = storage
+	task.spawn(function()
+		local ok, data = pcall(function()
+			return storage.Read(Home.FILE)
+		end)
+		if not ok or type(data) ~= "string" or self._favoriteStorage ~= storage or self._favoritesChanged then
+			return
+		end
+		local decoded, list = pcall(function()
+			return HttpService:JSONDecode(data)
+		end)
+		if decoded and type(list) == "table" then
+			self:SetFavorites(list, true)
+		end
+	end)
+end
+
+function RebornUI:GetFavorites()
+	return table.clone(Lib._favorites)
+end
+
+function RebornUI:IsFavorite(idx)
+	return table.find(Lib._favorites, idx) ~= nil
+end
+
+-- the whole list, in the order the Home page shows it
+function RebornUI:SetFavorites(list, loaded)
+	local new = {}
+	for _, idx in ipairs(list) do
+		if type(idx) == "string" and not table.find(new, idx) then
+			table.insert(new, idx)
+		end
+	end
+	Lib._favorites = new
+	for _, window in ipairs(Lib.Windows) do
+		window:_touch()
+	end
+	local storage = Lib._favoriteStorage
+	if loaded or not storage then
+		return
+	end
+	Lib._favoritesChanged = true
+	task.spawn(function()
+		local ok, err = pcall(function()
+			storage.Write(Home.FILE, HttpService:JSONEncode(new))
+		end)
+		if not ok then
+			warn("[RebornUI] Couldn't save favourites: " .. tostring(err))
+		end
+	end)
+end
+
+function RebornUI:SetFavorite(idx, enabled)
+	local list = table.clone(Lib._favorites)
+	local index = table.find(list, idx)
+	if enabled and not index then
+		table.insert(list, idx)
+	elseif not enabled and index then
+		table.remove(list, index)
+	else
+		return
+	end
+	self:SetFavorites(list)
 end
 
 -------------------------------------------------------------------- Watermark

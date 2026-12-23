@@ -11,13 +11,15 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 ## Features
 
 - **Window**: a sidebar of categories with section headings, which folds down to icons. The open category's sub-tabs sit in the top bar, search (Ctrl+F), a notification bell with history, a status bar (menu key, time, game, FPS and ping), a folder button, a user card with the player's avatar, drag-to-move, a resize grip, a slow border shimmer and a fade + scale open animation.
+- **Home page**: favourite settings, everything that is on, keybinds and quick config loading in one place. Right-click a setting to star it.
 - **Command palette** (Ctrl+K): search every tab and element in the window and jump straight to it.
 - **Two layouts**: two columns of groupboxes (default), or `Layout = "List"` for one column of full-width rows with dividers. Settings can have a grey description line, segmented pickers can sit inline, and tabs like Settings can be pinned to the bottom of the sidebar.
-- **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions, a warning box and collapsible groupboxes. Settings can nest under a toggle. Groupboxes fade in one after another when a page opens.
-- **Elements**: Toggle (checkbox or switch) with chained colour pickers and key pickers, Slider (value bubble, optional tick marks), floating Dropdown (single, multi with tags, searchable, player/team lists), Range slider (two handles), Segmented picker, Progress bar, Stages (step tracker), Stats (value cards), Button (with sub buttons, double-click or dialog confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (floating card with presets, recent colours and a copy button, optional transparency), Input, Label, Paragraph, Divider, Image and a 3D character Viewport.
+- **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions, a warning box and collapsible groupboxes. Settings can nest under a toggle, so a feature that is off folds down to one row. A dot in the sidebar marks categories with something switched on. Groupboxes fade in one after another when a page opens.
+- **Elements**: Toggle (checkbox or switch) with chained colour pickers and key pickers, Slider (drag it or type the number, value bubble, optional tick marks), floating Dropdown (single, multi with tags, searchable, player/team lists), Range slider (two handles), Segmented picker, Progress bar, Stages (step tracker), Stats (value cards), Button (with sub buttons, double-click or dialog confirm), KeyPicker (Toggle/Hold/Always/Press modes), ColorPicker (floating card with presets, recent colours and a copy button, optional transparency), Input, Label, Paragraph, Divider, Image and a 3D character Viewport.
 - **Notifications** in four styles, each with an icon and a timer line, on the left or right. They can have buttons, and extra ones stack behind the oldest card with a "+N more" pill.
 - **Dialogs**: confirm and custom dialogs over the window, plus a confirm option on buttons.
-- **Right-click menu** on elements: reset to default, copy / paste a value, add a keybind to a toggle.
+- **Undo and redo**: Ctrl+Z takes back the last change, even a whole config or theme.
+- **Right-click menu** on elements: add to favourites, reset to default, copy / paste a value, add a keybind to a toggle.
 - **Keyboard and gamepad control**: arrow keys or the D-pad move through the menu, Enter / A uses an element, PageUp/PageDown or L1/R1 switch tabs.
 - **Loading screen**: an animated splash with a progress bar before the menu opens.
 - **Watermark**: a draggable bar with the title, FPS, ping and time.
@@ -25,6 +27,7 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 - **Tooltips**, disabled tooltips and "risky" (red) elements.
 - **Configs**: export every element with an id as JSON and load it back, or add a whole config manager (save, load, delete, load on start, import / export) with one call.
 - **Live theming**: 9 built-in themes (Default, Luxe black and gold, Midnight, Ocean, Rose, Emerald, Mono, Light, Christmas), a ready-made theme settings groupbox, and `RebornUI:SetTheme({...})` recolours everything with a tween. Gradients, glow and the border shimmer can each be turned off.
+- **Comfortable or compact spacing**, and a **low effects mode** that turns off snow, glow and animations for weaker PCs and phones.
 - **Christmas theme**: `RebornUI:ApplyTheme("Christmas")` adds falling snow while the menu is open, snow building up on the window, twinkling string lights, a festive border and a little burst of snowflakes when you click. Each effect can be turned off, or used with any other theme.
 - **Icons**: 252 [Lucide](https://lucide.dev) icons by name (`"crosshair"`, `"eye"`, `"settings"`, ...), ready to use.
 - **Mobile**: a floating toggle button on touch devices, and the window scales down to fit small screens.

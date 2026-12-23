@@ -1,5 +1,5 @@
 --==============================================================================
--- RebornUI demo (v2.4)
+-- RebornUI demo (v2.5)
 -- Expects a local `RebornUI` (the library) to exist above this code.
 -- example.lua in the repo root is this file with the library bundled in.
 --
@@ -40,6 +40,12 @@ local Window = RebornUI:CreateWindow({
 	LoadingScreen = { Duration = 1.4 }, -- short animated splash before the menu opens
 })
 
+-- The Home page: favourites, what is on, keybinds and saved configs.
+-- Right-click any setting -> "Add to favourites" to put it there.
+Window:AddHomeTab({
+	Favorites = { "SilentAim_Enabled", "SilentAim_HitChance", "Char_WalkSpeed", "Farm_Method" },
+})
+
 --==============================================================================
 -- Combat  (sub-tabs + two columns, like the reference menu)
 --==============================================================================
@@ -52,7 +58,9 @@ local Autofarm = Combat:AddSubTab("Autofarm", "bot")
 local Silent = CombatMain:AddLeftGroupbox("Silent Aim", "crosshair")
 Silent:AddToggle("SilentAim_Enabled", {
 	Text = "Enabled",
-	Tooltip = "Master switch for this section",
+	Tooltip = "Main switch for this section",
+	Default = true,
+	Master = true, -- everything below folds away while this is off
 	Callback = function(value)
 		print("[demo] Silent Aim enabled:", value)
 	end,
@@ -82,7 +90,7 @@ Silent:AddToggle("SilentAim_AliveCheck", { Text = "Alive Check", Default = true 
 Silent:AddToggle("SilentAim_FFCheck", { Text = "ForceField Check", Default = true })
 
 local Aimbot = CombatMain:AddRightGroupbox("Aimbot", "target")
-Aimbot:AddToggle("Aimbot_Enabled", { Text = "Enabled" })
+Aimbot:AddToggle("Aimbot_Enabled", { Text = "Enabled", Master = true })
 	:AddKeyPicker("Aimbot_Key", { Default = "MB2", Mode = "Hold", SyncToggleState = true, Text = "Aimbot" })
 Aimbot:AddToggle("Aimbot_UseFOV", { Text = "Use FOV", Default = true })
 Aimbot:AddDropdown("Aimbot_Part", { Text = "Aim Part", Values = { "Head", "Torso", "HumanoidRootPart" }, Default = 1 })
@@ -93,13 +101,14 @@ Aimbot:AddToggle("Aimbot_WallCheck", { Text = "Wall Check", Default = true })
 Aimbot:AddToggle("Aimbot_Rage", { Text = "Rage Mode", Risky = true, Tooltip = "Risky options are drawn in red" })
 
 local FOV = AimAssist:AddLeftGroupbox("FOV Circle", "circle")
-FOV:AddToggle("FOV_Show", { Text = "Show Circle", Default = true }):AddColorPicker("FOV_Color", { Default = Color3.fromRGB(59, 130, 246), Title = "Circle colour" })
+FOV:AddToggle("FOV_Show", { Text = "Show Circle", Default = true, Master = true }):AddColorPicker("FOV_Color", { Default = Color3.fromRGB(59, 130, 246), Title = "Circle colour" })
 FOV:AddSlider("FOV_Radius", { Text = "Radius", Min = 10, Max = 600, Default = 120, Suffix = "px" })
 FOV:AddSlider("FOV_Thickness", { Text = "Thickness", Min = 1, Max = 5, Rounding = 1, Default = 1.5, Compact = true })
 
 local Prediction = AimAssist:AddRightGroupbox("Prediction", "activity")
 Prediction:AddToggle("Pred_Enabled", { Text = "Velocity Prediction" })
-Prediction:AddSlider("Pred_Amount", { Text = "Amount", Min = 0, Max = 1, Rounding = 3, Default = 0.135 })
+	:AddGroup() -- the same for a single toggle
+	:AddSlider("Pred_Amount", { Text = "Amount", Min = 0, Max = 1, Rounding = 3, Default = 0.135 })
 Prediction:AddParagraph({
 	Title = "Note",
 	Content = "Everything in this demo only prints to the output. Hook your own logic into the callbacks, or read <b>Toggles.X.Value</b> / <b>Options.X.Value</b>.",
@@ -194,17 +203,16 @@ end)
 local Character = Window:AddTab({ Name = "Character", Icon = "person-standing", Section = "Main" })
 
 local Movement = Character:AddLeftGroupbox("Movement", "footprints")
-Movement:AddToggle("Char_SpeedEnabled", {
+local Speed = Movement:AddToggle("Char_SpeedEnabled", {
 	Text = "Custom WalkSpeed",
-	Description = "Uses the WalkSpeed slider below",
 	Callback = function()
 		local humanoid = getHumanoid()
 		if humanoid then
 			humanoid.WalkSpeed = Toggles.Char_SpeedEnabled.Value and Options.Char_WalkSpeed.Value or 16
 		end
 	end,
-})
-Movement:AddSlider("Char_WalkSpeed", {
+}):AddGroup()
+Speed:AddSlider("Char_WalkSpeed", {
 	Text = "WalkSpeed",
 	Min = 16,
 	Max = 120,
@@ -216,7 +224,7 @@ Movement:AddSlider("Char_WalkSpeed", {
 		end
 	end,
 })
-Movement:AddToggle("Char_JumpEnabled", {
+local Jump = Movement:AddToggle("Char_JumpEnabled", {
 	Text = "Custom JumpPower",
 	Callback = function(value)
 		local humanoid = getHumanoid()
@@ -225,8 +233,8 @@ Movement:AddToggle("Char_JumpEnabled", {
 			humanoid.JumpPower = value and Options.Char_JumpPower.Value or 50
 		end
 	end,
-})
-Movement:AddSlider("Char_JumpPower", {
+}):AddGroup()
+Jump:AddSlider("Char_JumpPower", {
 	Text = "JumpPower",
 	Min = 50,
 	Max = 250,
@@ -331,8 +339,8 @@ Crosshair:AddToggle("Cross_Enabled", { Text = "Custom Crosshair" }):AddColorPick
 Crosshair:AddSlider("Cross_Size", { Text = "Size", Min = 2, Max = 30, Default = 10 })
 Crosshair:AddDropdown("Cross_Style", { Text = "Style", Values = { "Cross", "Dot", "Circle", "T-Shape" }, Default = 1 })
 
-local EspSettings = ESP:AddLeftGroupbox("Settings", "settings")
-EspSettings:AddToggle("ESP_Enabled", { Text = "Enabled" }):AddKeybind("ESP_Key", { Default = "Z" })
+local EspSettings = ESP:AddLeftGroupbox("Player ESP", "scan")
+EspSettings:AddToggle("ESP_Enabled", { Text = "Enabled", Master = true }):AddKeybind("ESP_Key", { Default = "Z" })
 EspSettings:AddToggle("ESP_Box", { Text = "Box" }):AddColorPicker("ESP_BoxColor", { Default = Color3.fromRGB(59, 130, 246) })
 EspSettings:AddToggle("ESP_Name", { Text = "Name", Default = true }):AddColorPicker("ESP_NameColor", { Default = Color3.new(1, 1, 1) })
 EspSettings:AddToggle("ESP_Health", { Text = "Health Bar", Default = true })
@@ -773,7 +781,7 @@ Look:AddButton({
 	end,
 })
 
--- preset dropdown, colour pickers, corner radius and a reset button
+-- preset dropdown, colour pickers, corner radius, low effects mode, spacing and a reset button
 RebornUI:AddThemeSettings(Settings, { Side = "Right" })
 
 RebornUI:AddWatermark({ ShowFPS = true, ShowPing = true, ShowTime = true })
@@ -791,7 +799,7 @@ RebornUI:AddConfigManager(Cloud, { Side = "Left" })
 
 RebornUI:Notify({
 	Title = "reborncheats loaded",
-	Content = "Press <b>RightShift</b> to toggle the menu and <b>Ctrl+K</b> to search every setting.",
+	Content = "Press <b>RightShift</b> to toggle the menu, <b>Ctrl+K</b> to search and <b>Ctrl+Z</b> to undo.",
 	Type = "Success",
 	Duration = 5,
 })

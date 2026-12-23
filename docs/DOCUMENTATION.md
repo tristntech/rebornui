@@ -1,4 +1,4 @@
-# RebornUI Documentation (v2.4)
+# RebornUI Documentation (v2.5)
 
 RebornUI (styled **reborn**<b>cheats</b>) is a UI library for Roblox, written in Luau. This page covers every public function, option and property.
 
@@ -15,6 +15,7 @@ Contents:
 - [Library](#library)
 - [Window](#window)
   - [Layouts: columns or list](#layouts-columns-or-list)
+- [Home page and favourites](#home-page-and-favourites)
 - [Tabs and sub-tabs](#tabs-and-sub-tabs)
   - [Sidebar headings and folding](#sidebar-headings-and-folding)
 - [Groupboxes (sections)](#groupboxes-sections)
@@ -43,6 +44,7 @@ Contents:
   - [KeyBox](#keybox)
 - [Command palette](#command-palette)
 - [Right-click menu](#right-click-menu)
+- [Undo and redo](#undo-and-redo)
 - [Notifications](#notifications)
 - [Dialogs](#dialogs)
 - [Loading screen](#loading-screen)
@@ -52,6 +54,8 @@ Contents:
 - [Configs](#configs)
 - [Theming](#theming)
 - [Look and feel](#look-and-feel)
+  - [Spacing](#spacing)
+  - [Low effects mode](#low-effects-mode)
 - [Coming from Obsidian](#coming-from-obsidian)
 - [Behaviour notes](#behaviour-notes)
 
@@ -139,7 +143,7 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.4.2"`). |
+| `RebornUI.Version` | Library version (`"2.5.0"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
@@ -162,6 +166,9 @@ RebornUI
 | `RebornUI.Layout` | Default layout for new windows: `"Columns"` (default) or `"List"`. See [Layouts](#layouts-columns-or-list). |
 | `RebornUI.Gradients` | `true` (default) = two-tone accent gradients (blue into indigo with the default accent). Change it with `SetGradients`. See [Look and feel](#look-and-feel). |
 | `RebornUI.Effects` / `RebornUI.SnowAmount` | The seasonal effects that are on, and how much snow falls (1). Change them with `SetEffects` / `SetSnow`. |
+| `RebornUI.Density` | `"Comfortable"` (default) or `"Compact"`. Change it with `SetDensity`. See [Spacing](#spacing). |
+| `RebornUI.LowEffects` | `true` = no snow, glow or animations (default `false`). Change it with `SetLowEffects`. See [Low effects mode](#low-effects-mode). |
+| `RebornUI.UndoEnabled` | `true` (default) = Ctrl+Z and Ctrl+Y [undo and redo](#undo-and-redo) changes. |
 | `RebornUI.Glow` | `true` (default) = soft accent glows. Change it with `SetGlow`. |
 | `RebornUI.AnimatedBorder` | `true` (default) = slow shimmer around the window border. Change it with `SetAnimatedBorder`. |
 | `RebornUI.UppercaseHeaders` | `true` = small uppercase groupbox titles (default `false`). Set it before you create groupboxes. |
@@ -188,6 +195,10 @@ RebornUI
 | `RebornUI:SetEffects({ Snow, SnowCap, Lights, ClickBurst })` | Turns seasonal effects on or off; keys you leave out stay as they are. See [Christmas theme](#christmas-theme). |
 | `RebornUI:SetSnow(bool, amount?)` | Falling snow on or off. `amount`: 1 = normal, up to 3. |
 | `RebornUI:SetGradients(bool)` / `SetGlow(bool)` / `SetAnimatedBorder(bool)` | Turn the [look](#look-and-feel) effects on or off while the menu is running. |
+| `RebornUI:SetDensity("Comfortable" \| "Compact")` | Changes the [spacing](#spacing) of every window. |
+| `RebornUI:SetLowEffects(bool)` | One switch for weak PCs and phones. See [Low effects mode](#low-effects-mode). |
+| `RebornUI:Undo()` / `Redo()` / `ClearUndo()` | See [Undo and redo](#undo-and-redo). |
+| `RebornUI:SetFavorite(idx, bool)` / `IsFavorite(idx)` / `GetFavorites()` / `SetFavorites(list)` | See [Home page and favourites](#home-page-and-favourites). |
 | `RebornUI:GetFlag(idx)` / `RebornUI:SetFlag(idx, value)` | Read or set an element by index. |
 | `RebornUI:GetConfig()` / `ExportConfig()` / `LoadConfig(data)` | See [Configs](#configs). |
 | `RebornUI:AddDraggableLabel(text)` | A small draggable text label. Returns `{ SetText, SetVisible }`. For a styled one with FPS and ping, use [`AddWatermark`](#watermark). |
@@ -230,6 +241,7 @@ local Window = RebornUI:CreateWindow({
 	SidebarCollapsed = false,  -- true = start with the sidebar folded to icons
 	CollapseButton = true,     -- false = hide the fold button at the left of the top bar
 	SidebarTree = false,       -- true = also list sub-tabs under their tab in the sidebar
+	SidebarDots = true,        -- a dot on tabs that have something switched on
 	TopTabs = true,            -- sub-tabs in the top bar; false = a row under the page title
 	StatusBar = true,          -- bar along the bottom: menu key, time, game name, FPS and ping
 	StatusText = nil,          -- text in the middle of the status bar (default: the game's name)
@@ -244,7 +256,8 @@ If you leave out both `Title` and `TitleAccent` you get **reborn**<b>cheats</b>,
 
 | Method | Description |
 | --- | --- |
-| `Window:AddTab(name, icon)` / `AddTab({ Name, Icon, Section, Pinned })` | Adds a sidebar tab. `Section` starts a sidebar heading; `Pinned = "Bottom"` puts the tab at the bottom of the sidebar (see [below](#sidebar-headings-and-folding)). |
+| `Window:AddTab(name, icon)` / `AddTab({ Name, Icon, Section, Pinned, OnDot })` | Adds a sidebar tab. `Section` starts a sidebar heading; `Pinned = "Bottom"` puts the tab at the bottom of the sidebar (see [below](#sidebar-headings-and-folding)). |
+| `Window:AddHomeTab(options)` | A page with favourites, what is on, keybinds and configs. See [Home page](#home-page-and-favourites). |
 | `Window:AddSidebarSection(text)` (alias `AddTabSection`) | A small heading between tabs in the sidebar. |
 | `Window:SetSidebarCollapsed(bool)` / `ToggleSidebar()` | Folds the sidebar to icons only, or opens it again. `.SidebarCollapsed` is the current state. |
 | `Window:SetStatus(text)` | Changes the text in the middle of the status bar. |
@@ -287,6 +300,35 @@ The same script works in both: in the list layout `AddLeftGroupbox` and `AddRigh
 
 ---
 
+## Home page and favourites
+
+```lua
+Window:AddHomeTab({                       -- add it first, so the menu opens on it
+	Name = "Home",
+	Icon = "house",
+	Section = nil,                          -- sidebar heading, like AddTab
+	Favorites = { "Speed", "AutoFarm" },    -- starting favourites (indexes), until the player picks their own
+	Storage = nil,                          -- where favourites are saved (see below)
+})
+```
+
+The page has four groupboxes that keep themselves up to date:
+
+- **Favourites**: working copies of the player's starred settings. A copy and the real setting always show the same value, and changing either one changes both.
+- **On now**: every main toggle that is on. Click a row to jump to it, press the power icon to turn it off, or use **Turn everything off**. Nested settings and pinned tabs (such as Settings) are left out.
+- **Keybinds**: every key that is set, lit while it is active.
+- **Configs**: click a saved config to load it. It only shows if the script uses [`AddConfigManager`](#config-manager).
+
+To add a favourite, right-click a setting (long-press on touch) and pick **Add to favourites**. The setting needs an index. Toggles, sliders, range sliders, dropdowns, segmented pickers, inputs, colour pickers and key pickers can be favourites.
+
+In code: `RebornUI:SetFavorite("Speed", true)`, `IsFavorite("Speed")`, `GetFavorites()` and `SetFavorites({ "Speed", "AutoFarm" })`.
+
+Favourites are saved in the same `Storage` as configs, under the reserved name `.favorites`, and not inside the configs themselves, so loading someone else's config keeps your own favourites. Without a `Storage` they last until the player leaves, like configs.
+
+`AddHomeTab` returns the tab, so you can add groupboxes of your own to it.
+
+---
+
 ## Tabs and sub-tabs
 
 ```lua
@@ -304,6 +346,8 @@ local Misc = Combat:AddSubTab("Misc", "wrench")
 | `Tab:AddLeftTabbox`, `AddRightTabbox`, `AddTabbox` | See [Tabboxes](#tabboxes). |
 
 ### Sidebar headings and folding
+
+A small dot in the accent colour marks every tab that has a toggle switched on. A nested toggle only counts while the toggles above it are on too. Pinned tabs have no dot unless you pass `OnDot = true`; `OnDot = false` hides it for one tab, and `SidebarDots = false` in `CreateWindow` for all of them.
 
 The selected tab has an accent icon, a rounded pill and a small accent bar on its left. The sidebar shows only the tabs themselves, as categories: click one, then pick its sub-tabs in the top bar.
 
@@ -342,9 +386,9 @@ local Box4 = Tab:AddGroupbox({ Name = "Pinned", Side = "Right" })
 
 `AddSection` and `AddGroupbox` are the same thing. Options: `Name` (or `Title`), `Side` (`"Left"`/`"Right"`), `Icon` (or `IconName`), `Description`, `Collapsible`, `Collapsed`.
 
-The icon and title sit in a small chip above the groupbox's card. Set `RebornUI.UppercaseHeaders = true` before creating groupboxes for small capital titles.
+The icon and title sit at the top of the groupbox's card. Set `RebornUI.UppercaseHeaders = true` before creating groupboxes for small capital titles.
 
-**Folding.** `Collapsible = true` adds an arrow to the title chip; clicking the chip folds the card away. `Collapsed = true` starts it folded (and makes it collapsible). `RebornUI.CollapsibleGroupboxes = true` makes every groupbox collapsible.
+**Folding.** `Collapsible = true` adds an arrow to the title; clicking the title folds the card down to it. `Collapsed = true` starts it folded (and makes it collapsible). `RebornUI.CollapsibleGroupboxes = true` makes every groupbox collapsible.
 
 ```lua
 local Extra = Tab:AddRightGroupbox({ Name = "Advanced", Icon = "layers", Collapsible = true, Collapsed = true })
@@ -355,6 +399,7 @@ local Extra = Tab:AddRightGroupbox({ Name = "Advanced", Icon = "layers", Collaps
 | `Groupbox:SetName(text)` | Changes the header. |
 | `Groupbox:SetCollapsed(bool)` | Folds or opens a collapsible groupbox. `.Collapsed` is the current state. |
 | `Groupbox:SetDescription(text)` | Changes the description (only if it was created with one). |
+| `Groupbox:EndMaster()` | Elements added after this no longer belong to the [`Master` toggle](#nested-settings). |
 | `Groupbox:SetVisible(bool)` | Hides or shows the whole groupbox. |
 | `Groupbox:Add...` | Every element below. |
 
@@ -475,6 +520,17 @@ Cast:AddSlider("CastPower", { Text = "Cast Power", Min = 0, Max = 100, Default =
 - The group opens when the toggle turns on and folds when it turns off. The arrow left of the toggle opens or folds it at any time.
 - `AddGroup({ Auto = false })` leaves folding to the arrow only (it starts open). `AddGroup({ Expanded = true })` sets how it starts.
 - `Group:SetExpanded(bool)`; `.Expanded` is the current state. `toggle.Group` is the group.
+- **A main toggle for a whole groupbox.** With `Master = true`, everything you add to the groupbox after the toggle goes into its group, so a feature that is off takes up one row:
+
+```lua
+local Aim = Tab:AddLeftGroupbox("Silent Aim", "crosshair")
+Aim:AddToggle("SilentAim", { Text = "Enabled", Master = true })
+Aim:AddSlider("HitChance", { Text = "Hit Chance", Min = 0, Max = 100, Default = 100 })  -- folds with SilentAim
+Aim:AddToggle("WallCheck", { Text = "Wall Check" })                                     -- so does this
+Aim:EndMaster()                                                                         -- optional: back to the groupbox
+Aim:AddButton({ Text = "Reset" })                                                       -- always visible
+```
+
 - Add key and colour pickers to the toggle **before** `:AddGroup()`, since that returns the group. Nested settings keep their values and still work while folded; check the toggle in your own code.
 
 ### KeyPicker / Keybind
@@ -545,7 +601,7 @@ Box:AddSlider("Speed", {
 })
 ```
 
-- Drag the bar, or click the number and type a value. While you drag, a small bubble above the knob shows the value.
+- Drag the bar, or click the number and type a value (it lights up when the mouse is over the slider). While you drag, a small bubble above the knob shows the value.
 - Numbers use a fixed-width font (`RebornUI.MonoFontFamily`), so they don't jitter as they change.
 - `:SetValue(number)`, `:SetMin(n)`, `:SetMax(n)`, `:SetPrefix(text)`, `:SetSuffix(text)`.
 
@@ -728,7 +784,7 @@ Box:AddRangeSlider("Distance", {
 ```
 
 - `.Value` is `{ Min = number, Max = number }`.
-- Drag anywhere on the bar: the nearer handle moves.
+- Drag anywhere on the bar: the nearer handle moves. Or click the numbers and type both, e.g. `10 to 50` or `10-50`.
 - `:SetValue({ 10, 90 })`, `:SetMin(n)`, `:SetMax(n)`.
 
 ### Segmented picker
@@ -821,11 +877,26 @@ Turn it off with `CommandPalette = false` in `CreateWindow`. Labels, paragraphs,
 
 Right-click (or long-press on touch) a toggle, slider, range slider, dropdown, segmented picker, input, colour picker or key picker:
 
+- **Add to favourites** / **Remove from favourites** (with a [Home page](#home-page-and-favourites), for elements with an index).
 - **Reset to default** sets it back to its `Default`.
 - **Copy value** / **Paste value** copies a value to another element of the same kind. Paste only shows up when the copied value fits.
 - **Add keybind** / **Change keybind** / **Clear keybind** (toggles only) binds a key to the toggle from inside the menu. If the toggle has an index, the new key picker is `Options["<idx>_Keybind"]` and is saved in configs.
 
 Turn it off for one element with `ContextMenu = false`, or everywhere with `RebornUI.ContextMenus = false`.
+
+---
+
+## Undo and redo
+
+While the menu is open, **Ctrl+Z** takes back the last change and **Ctrl+Y** (or **Ctrl+Shift+Z**) brings it back. A small notification says what changed. The last 60 steps are kept.
+
+- One click, drag or key press is one step, together with everything it changed. Loading a config or picking a theme goes back in one go.
+- Undoing sets the value again, so callbacks run.
+- Changes your script makes on its own are left out.
+- In a text box, Ctrl+Z undoes typing as usual.
+- While the menu is open, Ctrl+Z and Ctrl+Y don't trigger keybinds set to Z or Y.
+
+In code: `RebornUI:Undo()` and `RebornUI:Redo()` (they return `false` when there is nothing left) and `RebornUI:ClearUndo()`. Turn it off with `RebornUI.UndoEnabled = false`, or for one element with `Undo = false`.
 
 ---
 
@@ -838,6 +909,7 @@ RebornUI:Notify({
 	Duration = 4,                          -- alias: Time
 	Type = "Success",                      -- "Info" | "Success" | "Warning" | "Error"
 	Icon = nil,                            -- any Lucide name; defaults to one per Type
+	History = true,                        -- false = not listed behind the bell
 })
 RebornUI:Notify("Short message", 3)
 ```
@@ -1040,7 +1112,7 @@ RebornUI:AddConfigManager(Tabs.Settings, {
 })
 ```
 
-The manager stores the autoload choice under the reserved name `.autoload`. `List` may return it; names starting with a dot are hidden.
+The manager stores the autoload choice under the reserved name `.autoload`. `List` may return it; names starting with a dot are hidden. The [Home page](#home-page-and-favourites) keeps favourites under `.favorites`.
 
 ---
 
@@ -1134,7 +1206,7 @@ RebornUI:AddThemeSettings(Tabs.Settings, {   -- a tab, sub-tab or groupbox
 })
 ```
 
-It adds a theme dropdown, colour pickers (accent, background, groupboxes, elements and text by default), a corner radius slider, switches for falling snow and the festive extras, and a **Reset theme** button. Its elements have indexes, so the theme is saved in configs. The preset loads first, then your custom colours on top.
+It adds a theme dropdown, colour pickers (accent, background, groupboxes, elements and text by default), a corner radius slider, switches for falling snow, the festive extras and [low effects mode](#low-effects-mode), a [spacing](#spacing) picker, and a **Reset theme** button. Its elements have indexes, so the theme is saved in configs. The preset loads first, then your custom colours on top.
 
 ---
 
@@ -1149,7 +1221,23 @@ These are on by default. Turn each one off with its field (before creating the w
 | Border shimmer | A faint accent light travels slowly around the window outline. | `RebornUI:SetAnimatedBorder(false)`, or `AnimatedBorder = false` per window |
 | Staggered pages | Groupboxes fade in one after another when you switch tab or sub-tab. | `RebornUI.StaggerAnimations = false` |
 
-Other touches that are always on: toggle knobs spring across with a small overshoot, buttons lift on hover, groupboxes have a flat fill with a faint light line along the top edge and a border that brightens under the mouse, and slider and progress numbers use a fixed-width font.
+Other touches that are always on: toggle knobs spring across with a small overshoot, buttons lift on hover, groupboxes have a flat fill with a faint light line along the top edge and a border that brightens under the mouse, and slider and progress numbers use a fixed-width font. Slider fills are toned down until you hover or drag them, so the bright accent colour stands for things that are on.
+
+### Spacing
+
+```lua
+RebornUI:SetDensity("Compact")       -- or "Comfortable" (default)
+```
+
+Compact puts rows and groupboxes closer together. It works at any time and on every window. `AddThemeSettings` includes a **Spacing** picker, so players can choose for themselves.
+
+### Low effects mode
+
+```lua
+RebornUI:SetLowEffects(true)
+```
+
+For weaker PCs and phones: turns off snow and the other seasonal effects, glows, the border shimmer, ripples, the light on progress bars and all animations. Your separate effect settings are kept and come back when you turn it off. `AddThemeSettings` includes a switch for it.
 
 ---
 
