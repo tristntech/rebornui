@@ -76,7 +76,7 @@ local ICON_NAMES = {
 --==============================================================================
 
 local RebornUI = {
-	Version = "2.4.0",
+	Version = "2.4.1",
 
 	Flags = {},    -- [idx] = current value (every element with an idx/Flag)
 	Options = {},  -- [idx] = element object (everything except toggles)
@@ -195,13 +195,13 @@ Lib.Themes = {
 		Stroke = rgb(222, 225, 232), Text = rgb(20, 22, 28), TextDim = rgb(90, 96, 110),
 		TextMuted = rgb(150, 155, 168), Knob = rgb(255, 255, 255),
 	},
-	-- pine green and candy red, with snow and string lights
+	-- deep red and candy red, with snow and string lights
 	Christmas = {
-		Accent = rgb(230, 48, 62), Accent2 = rgb(255, 126, 88), Background = rgb(9, 19, 16),
-		Sidebar = rgb(14, 28, 23), Section = rgb(20, 38, 32), Element = rgb(30, 52, 44),
-		ElementHover = rgb(40, 66, 56), Stroke = rgb(41, 66, 57), Text = rgb(246, 250, 247),
-		TextDim = rgb(163, 188, 177), TextMuted = rgb(104, 132, 120), Success = rgb(52, 199, 110),
-		Warning = rgb(245, 196, 81), Error = rgb(255, 99, 99),
+		Accent = rgb(244, 58, 70), Accent2 = rgb(255, 126, 88), Background = rgb(28, 8, 12),
+		Sidebar = rgb(38, 11, 16), Section = rgb(50, 15, 21), Element = rgb(72, 24, 31),
+		ElementHover = rgb(92, 33, 41), Stroke = rgb(92, 36, 44), Text = rgb(255, 246, 244),
+		TextDim = rgb(217, 174, 174), TextMuted = rgb(158, 108, 111), Success = rgb(52, 199, 110),
+		Warning = rgb(245, 196, 81), Error = rgb(255, 122, 112),
 		Effects = { Snow = true, SnowCap = true, Lights = true, ClickBurst = true },
 		BorderColors = { rgb(230, 48, 62), rgb(250, 250, 250), rgb(46, 175, 98), rgb(245, 196, 81), rgb(230, 48, 62) },
 	},
@@ -2836,7 +2836,7 @@ function RebornUI:CreateWindow(opts)
 	-- "Columns" (two columns of groupboxes, default) or "List" (one column, full-width rows)
 	window.Layout = string.lower(tostring(opts.Layout or Lib.Layout or "Columns")) == "list" and "List" or "Columns"
 	window.ToggleKey = ParseKey(opts.ToggleKey) or Enum.KeyCode.RightShift
-	window.SidebarTree = opts.SidebarTree ~= false -- sub-tabs nested under their tab in the sidebar
+	window.SidebarTree = opts.SidebarTree == true -- also list sub-tabs under their tab in the sidebar
 	window.TopTabs = opts.TopTabs ~= false         -- sub-tabs of the open tab in the top bar
 	window.NotificationHistory = {}                -- newest first, shown by the bell
 	window._unread = 0

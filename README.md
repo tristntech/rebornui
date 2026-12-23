@@ -10,7 +10,7 @@ You can write menus in its own style or in the **Obsidian / Linoria style** (`Ad
 
 ## Features
 
-- **Window**: a sidebar with section headings and sub-tabs nested under their tab, which folds down to icons. Sub-tabs in the top bar, search (Ctrl+F), a notification bell with history, a status bar (menu key, time, game, FPS and ping), a folder button, a user card with the player's avatar, drag-to-move, a resize grip, a slow border shimmer and a fade + scale open animation.
+- **Window**: a sidebar of categories with section headings, which folds down to icons. The open category's sub-tabs sit in the top bar, search (Ctrl+F), a notification bell with history, a status bar (menu key, time, game, FPS and ping), a folder button, a user card with the player's avatar, drag-to-move, a resize grip, a slow border shimmer and a fade + scale open animation.
 - **Command palette** (Ctrl+K): search every tab and element in the window and jump straight to it.
 - **Two layouts**: two columns of groupboxes (default), or `Layout = "List"` for one column of full-width rows with dividers. Settings can have a grey description line, segmented pickers can sit inline, and tabs like Settings can be pinned to the bottom of the sidebar.
 - **Tabs → Sub-tabs → Groupboxes / Tabboxes**: two columns, with optional icons, descriptions, a warning box and collapsible groupboxes. Settings can nest under a toggle. Groupboxes fade in one after another when a page opens.

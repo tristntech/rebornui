@@ -139,7 +139,7 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.4.0"`). |
+| `RebornUI.Version` | Library version (`"2.4.1"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
@@ -229,7 +229,7 @@ local Window = RebornUI:CreateWindow({
 	GamepadToggleKey = Enum.KeyCode.ButtonL3, -- false = no gamepad button
 	SidebarCollapsed = false,  -- true = start with the sidebar folded to icons
 	CollapseButton = true,     -- false = hide the fold button at the left of the top bar
-	SidebarTree = true,        -- sub-tabs listed under their tab in the sidebar
+	SidebarTree = false,       -- true = also list sub-tabs under their tab in the sidebar
 	TopTabs = true,            -- sub-tabs in the top bar; false = a row under the page title
 	StatusBar = true,          -- bar along the bottom: menu key, time, game name, FPS and ping
 	StatusText = nil,          -- text in the middle of the status bar (default: the game's name)
@@ -297,7 +297,7 @@ local Misc = Combat:AddSubTab("Misc", "wrench")
 
 | Method | Description |
 | --- | --- |
-| `Tab:AddSubTab(name, icon)` | Adds a sub-tab. It appears in the top bar and under its tab in the sidebar. |
+| `Tab:AddSubTab(name, icon)` | Adds a sub-tab. It appears in the top bar while its tab is open (and in the sidebar too with `SidebarTree = true`). |
 | `Tab:Select()` / `SubTab:Select()` | Opens it. |
 | `Tab:UpdateWarningBox({ Visible, Title, Text, IsNormal })` | Box above the groupboxes. `IsNormal = true` uses the accent colour instead of yellow. Also on sub-tabs. |
 | `Tab:AddLeftGroupbox`, `AddRightGroupbox`, `AddGroupbox`, `AddSection` | See below. Work on tabs and sub-tabs. |
@@ -305,7 +305,9 @@ local Misc = Combat:AddSubTab("Misc", "wrench")
 
 ### Sidebar headings and folding
 
-The selected tab has an accent icon, a rounded pill and a small accent bar on its left. A tab with sub-tabs has an arrow: opening the tab lists its sub-tabs under it, and clicking the open tab again folds the list. Turn the list off with `SidebarTree = false`.
+The selected tab has an accent icon, a rounded pill and a small accent bar on its left. The sidebar shows only the tabs themselves, as categories: click one, then pick its sub-tabs in the top bar.
+
+With `SidebarTree = true` in `CreateWindow`, sub-tabs are also listed in the sidebar: a tab with sub-tabs has an arrow, opening the tab lists them under it, and clicking the open tab again folds the list.
 
 Group tabs under small headings with `Section`, or add a heading yourself:
 
@@ -1092,7 +1094,7 @@ RebornUI:ApplyTheme("Christmas")   -- before or after CreateWindow
 RebornUI:ApplyTheme("Default")     -- back to normal; the effects stop too
 ```
 
-Pine green with a candy-red accent, plus four effects:
+Deep red with a candy-red accent, plus four effects:
 
 | Effect | What it does |
 | --- | --- |
