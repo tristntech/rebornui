@@ -65,7 +65,7 @@ local ICON_NAMES = {
 --==============================================================================
 
 local RebornUI = {
-	Version = "2.4.1",
+	Version = "2.4.2",
 
 	Flags = {},    -- [idx] = current value (every element with an idx/Flag)
 	Options = {},  -- [idx] = element object (everything except toggles)
@@ -401,7 +401,30 @@ local function IsClick(input)
 	return input.UserInputType == MB1 or input.UserInputType == TOUCH
 end
 
--- Screen-space pointer position (matches AbsolutePosition because IgnoreGuiInset = true)
+-- AbsolutePosition is measured from the bottom of Roblox's top bar, but our ScreenGuis
+-- (IgnoreGuiInset) and the mouse start at the very top of the screen. An invisible probe at
+-- 0, 0 of a gui gives the exact difference.
+local originProbe: any = nil
+local function AddOriginProbe(gui)
+	originProbe = Create("Frame", {
+		Name = "Origin",
+		Size = UDim2.new(),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	})
+end
+
+-- where an object is on the whole screen: compare it with PointerPosition, or use it as an
+-- offset inside our ScreenGuis
+local function ScreenPosition(object)
+	if originProbe and originProbe.Parent then
+		return object.AbsolutePosition - originProbe.AbsolutePosition
+	end
+	local inset = GuiService:GetGuiInset()
+	return object.AbsolutePosition + inset
+end
+
+-- pointer position on the whole screen (top bar included), see ScreenPosition
 local function PointerPosition(input)
 	if input and input.UserInputType == TOUCH then
 		local inset = GuiService:GetGuiInset()
@@ -439,7 +462,7 @@ end
 local function Ripple(window, button)
 	local mouse = UserInputService:GetMouseLocation()
 	local factor = window:_unscale(1)
-	local relative = (mouse - button.AbsolutePosition) * factor
+	local relative = (mouse - ScreenPosition(button)) * factor
 	local size = math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y) * factor * 1.6
 	local circle = Create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1242,7 +1265,7 @@ local function HookInput()
 			if activePopup then
 				local position = PointerPosition(input)
 				local function inside(object)
-					local topLeft = object.AbsolutePosition
+					local topLeft = ScreenPosition(object)
 					local bottomRight = topLeft + object.AbsoluteSize
 					return position.X >= topLeft.X and position.Y >= topLeft.Y and position.X <= bottomRight.X and position.Y <= bottomRight.Y
 				end
@@ -1473,8 +1496,9 @@ local function BuildKeyPicker(window, parent, idx, opts, layoutOrder, owner, syn
 		ClosePopup()
 		local gui = window._gui
 		local factor = window._scale.Scale
+		local corner = ScreenPosition(button)
 		local popup = Create("Frame", {
-			Position = UDim2.fromOffset(button.AbsolutePosition.X, button.AbsolutePosition.Y + button.AbsoluteSize.Y + 4),
+			Position = UDim2.fromOffset(corner.X, corner.Y + button.AbsoluteSize.Y + 4),
 			Size = UDim2.fromOffset(96, 0),
 			AutomaticSize = AUTO_Y,
 			ZIndex = 300,
@@ -1871,7 +1895,7 @@ local function BuildColorPicker(window, swatchParent, _panelParent, idx, opts, s
 		local factor = window._scale.Scale
 		popupScale.Scale = factor
 		local width, height = PICKER_WIDTH * factor, popupHeight * factor
-		local anchorPosition, anchorSize = swatch.AbsolutePosition, swatch.AbsoluteSize
+		local anchorPosition, anchorSize = ScreenPosition(swatch), swatch.AbsoluteSize
 		local screen = window._gui.AbsoluteSize
 		local x = anchorPosition.X + anchorSize.X - width
 		local top = anchorPosition.Y + anchorSize.Y + 8
@@ -1930,17 +1954,17 @@ local function BuildColorPicker(window, swatchParent, _panelParent, idx, opts, s
 	end
 
 	local function setSV(position)
-		local relative = (position - sv.AbsolutePosition) / sv.AbsoluteSize
+		local relative = (position - ScreenPosition(sv)) / sv.AbsoluteSize
 		sat = math.clamp(relative.X, 0, 1)
 		val = 1 - math.clamp(relative.Y, 0, 1)
 		update(true)
 	end
 	local function setHue(position)
-		hue = math.clamp((position.X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 0.999)
+		hue = math.clamp((position.X - ScreenPosition(hueBar).X) / hueBar.AbsoluteSize.X, 0, 0.999)
 		update(true)
 	end
 	local function setAlpha(position)
-		alpha = 1 - math.clamp((position.X - alphaBar.AbsolutePosition.X) / alphaBar.AbsoluteSize.X, 0, 1)
+		alpha = 1 - math.clamp((position.X - ScreenPosition(alphaBar).X) / alphaBar.AbsoluteSize.X, 0, 1)
 		update(true)
 	end
 
@@ -2015,6 +2039,7 @@ local function GetOverlay()
 		DisplayOrder = 60,
 		Parent = LocalPlayer:WaitForChild("PlayerGui"),
 	})
+	AddOriginProbe(overlayGui)
 	return overlayGui
 end
 
@@ -2216,8 +2241,9 @@ local function OpenContextMenu(window, object, position)
 			return
 		end
 		local screen = gui.AbsoluteSize
-		local x = math.min(popup.AbsolutePosition.X, screen.X - popup.AbsoluteSize.X - 6)
-		local y = popup.AbsolutePosition.Y
+		local corner = ScreenPosition(popup)
+		local x = math.min(corner.X, screen.X - popup.AbsoluteSize.X - 6)
+		local y = corner.Y
 		if y + popup.AbsoluteSize.Y > screen.Y - 6 then
 			y = position.Y - popup.AbsoluteSize.Y - 2
 		end
@@ -2722,7 +2748,7 @@ end
 -- a few flakes fly out from the pointer
 local function ClickBurst(window, position)
 	local holder = window._holder
-	local origin = (position - holder.AbsolutePosition) / math.max(window._scale.Scale, 0.01)
+	local origin = (position - ScreenPosition(holder)) / math.max(window._scale.Scale, 0.01)
 	for index = 1, 7 do
 		local object, property = MakeFlake(holder, index % 2 == 0 and 11 or 4, index % 2 == 0)
 		object.ZIndex = 8
@@ -2876,6 +2902,7 @@ function RebornUI:CreateWindow(opts)
 		Parent = opts.Parent or LocalPlayer:WaitForChild("PlayerGui"),
 	})
 	window._gui = gui
+	AddOriginProbe(gui)
 
 	local holder = Create("Frame", {
 		Name = "Window",
@@ -3709,7 +3736,7 @@ function RebornUI:CreateWindow(opts)
 		local target = window._navTarget
 		if target then
 			if target.Parent and window.Visible then
-				local position = target.AbsolutePosition
+				local position = ScreenPosition(target)
 				local targetSize = target.AbsoluteSize
 				navRing.Position = UDim2.fromOffset(position.X - 4, position.Y - 4)
 				navRing.Size = UDim2.fromOffset(targetSize.X + 8, targetSize.Y + 8)
@@ -3938,7 +3965,7 @@ function RebornUI:CreateWindow(opts)
 			return
 		end
 		local position = PointerPosition(input)
-		local corner = main.AbsolutePosition
+		local corner = ScreenPosition(main)
 		local far = corner + main.AbsoluteSize
 		if position.X > corner.X and position.Y > corner.Y and position.X < far.X and position.Y < far.Y then
 			ClickBurst(window, position)
@@ -4629,9 +4656,10 @@ function Window:ToggleNotificationHistory()
 		local factor = window._scale.Scale
 		scale.Scale = factor
 		local width = 290 * factor
-		local x = bell.AbsolutePosition.X + bell.AbsoluteSize.X - width
+		local corner = ScreenPosition(bell)
+		local x = corner.X + bell.AbsoluteSize.X - width
 		local screen = window._gui.AbsoluteSize
-		popup.Position = UDim2.fromOffset(math.clamp(x, 8, math.max(8, screen.X - width - 8)), bell.AbsolutePosition.Y + bell.AbsoluteSize.Y + 8)
+		popup.Position = UDim2.fromOffset(math.clamp(x, 8, math.max(8, screen.X - width - 8)), corner.Y + bell.AbsoluteSize.Y + 8)
 	end
 	self._historyPopup = popup
 	local follow
@@ -5386,7 +5414,7 @@ function Window:_flash(target)
 	Bind(stroke, "Color", "Accent")
 	local follow = RunService.RenderStepped:Connect(function()
 		if target.Parent then
-			local position, size = target.AbsolutePosition, target.AbsoluteSize
+			local position, size = ScreenPosition(target), target.AbsoluteSize
 			ring.Position = UDim2.fromOffset(position.X - 4, position.Y - 4)
 			ring.Size = UDim2.fromOffset(size.X + 8, size.Y + 8)
 		end
@@ -7542,7 +7570,7 @@ function Section:AddSlider(a, b)
 		if slider.Disabled then
 			return
 		end
-		local relative = (position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)
+		local relative = (position.X - ScreenPosition(track).X) / math.max(track.AbsoluteSize.X, 1)
 		slider:SetValue(slider.Min + (slider.Max - slider.Min) * math.clamp(relative, 0, 1))
 	end
 
@@ -7985,7 +8013,7 @@ function Section:AddDropdown(a, b)
 		local factor = window._scale.Scale
 		popupScale.Scale = factor
 		local height = openHeight()
-		local boxPosition, boxSize = box.AbsolutePosition, box.AbsoluteSize
+		local boxPosition, boxSize = ScreenPosition(box), box.AbsoluteSize
 		popup.Size = UDim2.fromOffset(boxSize.X / math.max(factor, 0.01), height + 2)
 		listBox.Size = UDim2.new(1, -2, 0, height)
 		local screen = window._gui.AbsoluteSize
@@ -9661,7 +9689,7 @@ function Section:AddRangeSlider(a, b)
 	end
 
 	local function valueAt(position)
-		local relative = (position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)
+		local relative = (position.X - ScreenPosition(track).X) / math.max(track.AbsoluteSize.X, 1)
 		return range.Min + (range.Max - range.Min) * math.clamp(relative, 0, 1)
 	end
 

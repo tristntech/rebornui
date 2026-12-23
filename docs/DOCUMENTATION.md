@@ -139,7 +139,7 @@ RebornUI
 
 | Field / method | Description |
 | --- | --- |
-| `RebornUI.Version` | Library version (`"2.4.1"`). |
+| `RebornUI.Version` | Library version (`"2.4.2"`). |
 | `RebornUI.Toggles` | `[idx] = toggle or checkbox` |
 | `RebornUI.Options` | `[idx] = every other element with an index` (sliders, dropdowns, inputs, colour pickers, key pickers) |
 | `RebornUI.Labels`, `RebornUI.Buttons` | Labels and buttons that were given an index. |
